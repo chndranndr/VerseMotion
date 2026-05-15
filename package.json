@@ -1,16 +1,20 @@
 {
-  "name": "lyric-video",
+  "name": "versemotion",
   "version": "1.0.0",
-  "description": "My Remotion video",
+  "description": "Local Remotion-powered lyric video renderer",
   "repository": {},
   "license": "UNLICENSED",
   "private": true,
   "dependencies": {
     "@remotion/cli": "4.0.459",
+    "@remotion/media": "4.0.459",
+    "@remotion/media-utils": "4.0.459",
+    "@remotion/tailwind-v4": "4.0.459",
+    "express": "^5.2.1",
+    "multer": "^2.1.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "remotion": "4.0.459",
-    "@remotion/tailwind-v4": "4.0.459",
     "tailwindcss": "4.0.0"
   },
   "devDependencies": {
@@ -23,9 +27,14 @@
   },
   "scripts": {
     "dev": "remotion studio",
+    "engine": "node server.mjs",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc"
+    "lint": "eslint src && tsc",
+    "test:parser": "node scripts/check-lrc-parser.mjs",
+    "smoke:render": "node scripts/smoke-render.mjs",
+    "smoke:image-render": "node scripts/smoke-image-render.mjs",
+    "clean": "node scripts/clean-generated.mjs"
   },
   "sideEffects": [
     "*.css"

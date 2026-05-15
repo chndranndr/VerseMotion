@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>VerseMotion</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="panel">
+        <div class="heading">
+          <p>Remotion-powered lyric renderer</p>
+          <h1>VerseMotion</h1>
+        </div>
+
+        <form id="render-form" class="form">
+          <fieldset class="mode-picker">
+            <legend>Source type</legend>
+            <label><input type="radio" name="sourceMode" value="video" checked /> Video + LRC</label>
+            <label><input type="radio" name="sourceMode" value="image" /> Image + Audio + LRC</label>
+          </fieldset>
+
+          <label id="video-field" class="file-field">
+            <span>Base video</span>
+            <input id="video-input" name="video" type="file" accept="video/*" required />
+          </label>
+
+          <label id="image-field" class="file-field is-hidden">
+            <span>Base image</span>
+            <input id="image-input" name="image" type="file" accept="image/*" />
+          </label>
+
+          <label id="audio-field" class="file-field is-hidden">
+            <span>Audio</span>
+            <input id="audio-input" name="audio" type="file" accept="audio/*" />
+          </label>
+
+          <label class="file-field">
+            <span>LRC lyrics</span>
+            <input id="lrc-input" name="lrc" type="file" accept=".lrc,text/plain" required />
+          </label>
+
+          <fieldset class="style-picker">
+            <legend>Lyrics animation styles</legend>
+            <label><input type="checkbox" name="styles" value="word-stagger" checked /> Word stagger</label>
+            <label><input type="checkbox" name="styles" value="mask-reveal" checked /> Mask reveal</label>
+            <label><input type="checkbox" name="styles" value="split-layout" checked /> Split layout</label>
+            <label><input type="checkbox" name="styles" value="vertical-text" checked /> Vertical text</label>
+            <label><input type="checkbox" name="styles" value="kinetic-tracking" checked /> Kinetic tracking</label>
+            <label><input type="checkbox" name="styles" value="wave-motion" checked /> Wave motion</label>
+            <label><input type="checkbox" name="styles" value="curved-text" checked /> Curved text</label>
+            <label><input type="checkbox" name="styles" value="layered-depth" checked /> Layered depth</label>
+            <label><input type="checkbox" name="styles" value="subtle-shake" checked /> Subtle shake</label>
+            <label><input type="checkbox" name="styles" value="camera-pan" checked /> Camera pan</label>
+            <label><input type="checkbox" name="styles" value="slide-rotate" checked /> Slide rotate</label>
+          </fieldset>
+
+          <fieldset class="style-picker visualizer-picker">
+            <legend>Audio visualizer</legend>
+            <label><input type="checkbox" name="visualizers" value="bar" /> Bar visualizer</label>
+            <label><input type="checkbox" name="visualizers" value="circular" /> Circular visualizer</label>
+            <label><input type="checkbox" name="visualizers" value="waveform" checked /> Waveform line</label>
+            <label><input type="checkbox" name="visualizers" value="bass-pulse" checked /> Bass pulse</label>
+          </fieldset>
+
+          <label class="range-field">
+            <span>Overlay opacity <strong id="overlay-opacity-value">100%</strong></span>
+            <input
+              id="overlay-opacity"
+              name="overlayOpacity"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value="100"
+            />
+          </label>
+
+          <label class="range-field">
+            <span>Hide lyrics after gap <strong id="lyric-gap-value">2.5s</strong></span>
+            <input
+              id="lyric-gap"
+              name="lyricGapHideSeconds"
+              type="range"
+              min="0"
+              max="8"
+              step="0.5"
+              value="2.5"
+            />
+          </label>
+
+          <div class="action-row">
+            <button id="preview-button" type="button">Preview frame</button>
+            <button id="render-button" type="submit">Render VerseMotion video</button>
+          </div>
+        </form>
+
+        <div class="progress-wrap" aria-live="polite">
+          <div class="progress-label">
+            <span id="status-text">Waiting for inputs</span>
+            <span id="progress-value">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="preview">
+        <img id="preview-image" alt="Rendered preview frame" />
+        <video id="preview-video" controls playsinline></video>
+        <div id="preview-empty" class="preview-empty">Preview frame or rendered video appears here</div>
+      </section>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

@@ -1,7 +1,40 @@
-node_modules
-dist
+node_modules/
+dist/
+out/
+.tmp/
 .DS_Store
-.env
+Thumbs.db
 
-# Ignore the output video from Git but not videos you import into src/.
-out
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.key
+*.pem
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
+
+# Local render engine state
+jobs/
+renders/
+public/render-jobs/
+*.lyric.mp4
+*.video-only.mp4
+out-*.png
+out-*.mp4
+*.log
+
+# Large local media samples and uploads
+public/*.mp4
+public/*.mov
+public/*.mkv
+public/*.webm
+public/*.avi
+public/*.mp3
+public/*.wav
+public/*.flac
+public/*.m4a
+public/*.aac
