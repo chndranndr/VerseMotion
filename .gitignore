@@ -38,3 +38,6 @@ public/*.wav
 public/*.flac
 public/*.m4a
 public/*.aac
+
+# User-created local presets
+presets/local-*.json

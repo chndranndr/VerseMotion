@@ -1,0 +1,29 @@
+{
+  "name": "Clean Cinematic",
+  "settings": {
+    "styles": [
+      "word-stagger",
+      "mask-reveal",
+      "kinetic-tracking",
+      "slide-rotate"
+    ],
+    "visualizers": [
+      "waveform",
+      "bass-pulse"
+    ],
+    "overlayOpacity": "100",
+    "lyricFontScale": "100",
+    "lyricGapHideSeconds": "2.5",
+    "lyricOffsetSeconds": "0",
+    "aspectRatio": "16:9",
+    "resolution": "1080p",
+    "outputFps": "30",
+    "quality": "standard",
+    "outputSlug": "versemotion-render",
+    "imageFit": "cover",
+    "backgroundDarken": "45",
+    "backgroundBlur": "0",
+    "backgroundZoom": "4",
+    "vignetteStrength": "100"
+  }
+}

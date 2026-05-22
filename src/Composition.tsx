@@ -33,8 +33,21 @@ export type VerseMotionProps = {
   enabledStyles: string[];
   enabledVisualizers: string[];
   overlayOpacity: number;
+  lyricFontScale: number;
   lyricGapHideSeconds: number;
+  lyricOffsetSeconds: number;
   renderDurationSeconds?: number;
+  outputWidth: number;
+  outputHeight: number;
+  outputFps: number;
+  aspectRatio: string;
+  resolution: string;
+  quality: string;
+  imageFit: "cover" | "contain";
+  backgroundDarken: number;
+  backgroundBlur: number;
+  backgroundZoom: number;
+  vignetteStrength: number;
 };
 
 const clamp = (value: number, min: number, max: number) =>
@@ -83,6 +96,29 @@ const getVisibleActiveIndex = (
 };
 
 const containsEnglish = (text: string) => /[a-z]/i.test(text);
+
+const getAutoFontScale = (text: string, aspectRatio: string) => {
+  const compactLength = text.replace(/\s+/gu, "").length;
+  const portraitPenalty = aspectRatio === "9:16" || aspectRatio === "4:5" ? 0.82 : 1;
+
+  if (compactLength > 42) {
+    return 0.48 * portraitPenalty;
+  }
+
+  if (compactLength > 32) {
+    return 0.58 * portraitPenalty;
+  }
+
+  if (compactLength > 24) {
+    return 0.72 * portraitPenalty;
+  }
+
+  if (compactLength > 16) {
+    return 0.86 * portraitPenalty;
+  }
+
+  return portraitPenalty;
+};
 
 const resolveMediaSrc = (src: string) => {
   if (/^(https?:|data:|blob:)/u.test(src)) {
@@ -524,7 +560,16 @@ const LyricOverlay: React.FC<{
   enabledStyles: string[];
   bassPulseEnabled: boolean;
   lyricGapHideSeconds: number;
-}> = ({ lyrics, enabledStyles, bassPulseEnabled, lyricGapHideSeconds }) => {
+  lyricFontScale: number;
+  aspectRatio: string;
+}> = ({
+  lyrics,
+  enabledStyles,
+  bassPulseEnabled,
+  lyricGapHideSeconds,
+  lyricFontScale,
+  aspectRatio,
+}) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const time = frame / fps;
@@ -548,6 +593,7 @@ const LyricOverlay: React.FC<{
   const lyricScale = bassPulseEnabled
     ? 1 + Math.sin(frame / 3) * 0.004
     : 1;
+  const autoFontScale = getAutoFontScale(active.text, aspectRatio);
 
   return (
     <AbsoluteFill className="lyricStage">
@@ -561,7 +607,12 @@ const LyricOverlay: React.FC<{
       />
       <div
         className={phraseIsEnglish ? "activeLyric englishPhrase" : "activeLyric"}
-        style={{ opacity: intro, transform: `scale(${lyricScale})` }}
+        style={{
+          opacity: intro,
+          transform: `scale(${lyricScale})`,
+          "--lyric-font-scale": lyricFontScale,
+          "--lyric-auto-scale": autoFontScale,
+        } as React.CSSProperties}
       >
         <LyricTreatment
           index={activeIndex}
@@ -590,26 +641,56 @@ export const VerseMotionComposition: React.FC<VerseMotionProps> = ({
   enabledStyles,
   enabledVisualizers,
   overlayOpacity,
+  lyricFontScale,
+  imageFit,
+  backgroundDarken,
+  backgroundBlur,
+  backgroundZoom,
+  vignetteStrength,
   lyricGapHideSeconds,
+  aspectRatio,
 }) => {
   const resolvedVideoSrc = sourceType === "video" ? resolveMediaSrc(videoSrc) : "";
   const resolvedImageSrc = sourceType === "image" ? resolveMediaSrc(imageSrc) : "";
   const resolvedAudioSrc = resolveMediaSrc(audioSrc || videoSrc);
   const safeOverlayOpacity = clamp(overlayOpacity, 0, 1);
+  const zoomScale = 1 + backgroundZoom / 100;
+  const baseMediaStyle: React.CSSProperties = {
+    objectFit: imageFit,
+    transform: `scale(${zoomScale})`,
+  };
 
   return (
     <AbsoluteFill className="composition">
       {sourceType === "image" ? (
-        <Img src={resolvedImageSrc} className="baseVideo" />
+        <>
+          <Img
+            src={resolvedImageSrc}
+            className="baseImageBackdrop"
+            style={{
+              filter: `blur(${backgroundBlur}px)`,
+              transform: `scale(${1.08 + backgroundZoom / 120})`,
+            }}
+          />
+          <Img
+            src={resolvedImageSrc}
+            className="baseVideo"
+            style={baseMediaStyle}
+          />
+        </>
       ) : (
         <OffthreadVideo
           src={resolvedVideoSrc}
           className="baseVideo"
+          style={baseMediaStyle}
           muted={false}
         />
       )}
-      <AbsoluteFill className="grade" style={{ opacity: safeOverlayOpacity }} />
-      <AbsoluteFill className="vignette" style={{ opacity: safeOverlayOpacity }} />
+      <AbsoluteFill
+        className="grade"
+        style={{ opacity: clamp(backgroundDarken + safeOverlayOpacity * 0.24, 0, 0.92) }}
+      />
+      <AbsoluteFill className="vignette" style={{ opacity: vignetteStrength }} />
       {enabledVisualizers.length > 0 &&
       (sourceType === "image" ? resolvedAudioSrc : resolvedVideoSrc) ? (
         <AudioVisualizers
@@ -623,6 +704,8 @@ export const VerseMotionComposition: React.FC<VerseMotionProps> = ({
         enabledStyles={enabledStyles}
         bassPulseEnabled={enabledVisualizers.includes("bass-pulse")}
         lyricGapHideSeconds={lyricGapHideSeconds}
+        lyricFontScale={lyricFontScale}
+        aspectRatio={aspectRatio}
       />
     </AbsoluteFill>
   );

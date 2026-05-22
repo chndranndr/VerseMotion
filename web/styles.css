@@ -150,6 +150,71 @@ body {
   accent-color: #f4d48a;
 }
 
+.settings-grid,
+.preset-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.settings-grid legend,
+.preset-row legend {
+  padding: 0 6px;
+  color: rgba(247, 244, 235, 0.72);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.settings-grid label {
+  display: grid;
+  gap: 8px;
+  color: rgba(247, 244, 235, 0.78);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.settings-grid .wide-control {
+  grid-column: 1 / -1;
+}
+
+select,
+input[type="text"] {
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f7f4eb;
+  padding: 8px 10px;
+}
+
+.settings-grid input[type="range"] {
+  width: 100%;
+  accent-color: #f4d48a;
+}
+
+.settings-grid strong {
+  color: #f4d48a;
+}
+
+.preset-row {
+  grid-template-columns: 1fr auto;
+}
+
+.preset-row input {
+  grid-column: 1;
+}
+
+.preset-row button {
+  min-height: 38px;
+  padding: 0 14px;
+}
+
 .range-field {
   display: grid;
   gap: 10px;
@@ -290,7 +355,13 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 
-  .mode-picker {
+  .mode-picker,
+  .settings-grid,
+  .preset-row {
     grid-template-columns: 1fr;
+  }
+
+  .preset-row input {
+    grid-column: auto;
   }
 }

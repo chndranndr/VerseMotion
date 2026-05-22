@@ -1,0 +1,28 @@
+{
+  "name": "Portrait Shorts",
+  "settings": {
+    "styles": [
+      "word-stagger",
+      "vertical-text",
+      "wave-motion",
+      "layered-depth"
+    ],
+    "visualizers": [
+      "waveform"
+    ],
+    "overlayOpacity": "95",
+    "lyricFontScale": "70",
+    "lyricGapHideSeconds": "2",
+    "lyricOffsetSeconds": "0",
+    "aspectRatio": "9:16",
+    "resolution": "1080p",
+    "outputFps": "30",
+    "quality": "standard",
+    "outputSlug": "versemotion-shorts",
+    "imageFit": "cover",
+    "backgroundDarken": "50",
+    "backgroundBlur": "6",
+    "backgroundZoom": "8",
+    "vignetteStrength": "90"
+  }
+}

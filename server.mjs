@@ -11,6 +11,7 @@ const app = express();
 const port = Number(process.env.PORT ?? 4000);
 const jobsRoot = path.join(__dirname, "jobs");
 const rendersRoot = path.join(__dirname, "renders");
+const presetsRoot = path.join(__dirname, "presets");
 const publicRenderRoot = path.join(__dirname, "public", "render-jobs");
 const uiRoot = path.join(__dirname, "web");
 const jobs = new Map();
@@ -28,6 +29,22 @@ const lyricStyleKeys = [
   "slide-rotate",
 ];
 const audioVisualizerKeys = ["bar", "circular", "waveform", "bass-pulse"];
+const aspectRatios = {
+  "16:9": [16, 9],
+  "9:16": [9, 16],
+  "1:1": [1, 1],
+  "4:5": [4, 5],
+};
+const resolutionHeights = {
+  "720p": 720,
+  "1080p": 1080,
+  "4K": 2160,
+};
+const qualityCrf = {
+  draft: 28,
+  standard: 23,
+  high: 18,
+};
 const compositorBinDir = path.join(
   __dirname,
   "node_modules",
@@ -55,7 +72,17 @@ const sanitize = (value) =>
 
 ensureDir(jobsRoot);
 ensureDir(rendersRoot);
+ensureDir(presetsRoot);
 ensureDir(publicRenderRoot);
+app.use(express.json({ limit: "256kb" }));
+app.use((error, _req, res, next) => {
+  if (error instanceof SyntaxError && "body" in error) {
+    res.status(400).json({ error: "Invalid JSON body." });
+    return;
+  }
+
+  next(error);
+});
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -200,6 +227,31 @@ const parseRenderProgress = (text, jobId) => {
   }
 };
 
+const getRenderDimensions = (aspectRatio, resolution) => {
+  const [ratioWidth, ratioHeight] = aspectRatios[aspectRatio] ?? aspectRatios["16:9"];
+  const height = resolutionHeights[resolution] ?? resolutionHeights["1080p"];
+  const width = Math.round((height * ratioWidth) / ratioHeight / 2) * 2;
+
+  return { width, height };
+};
+
+const normalizeSlug = (value, fallback) => sanitize(value || fallback).slice(0, 64);
+
+const shiftLyrics = (lyrics, offsetSeconds) =>
+  lyrics
+    .map((line) => {
+      const start = Math.max(0, line.start + offsetSeconds);
+      const end = Math.max(start, line.end + offsetSeconds);
+
+      return {
+        ...line,
+        start,
+        end,
+        duration: end - start,
+      };
+    })
+    .filter((line) => line.end > 0 || line.text.trim());
+
 const getRequestOptions = (body) => {
   const requestedStyles = Array.isArray(body.styles)
     ? body.styles
@@ -218,7 +270,19 @@ const getRequestOptions = (body) => {
       audioVisualizerKeys.includes(visualizer),
     ),
     overlayOpacity: clamp(Number(body.overlayOpacity ?? 100) / 100, 0, 1),
+    lyricFontScale: clamp(Number(body.lyricFontScale ?? 100) / 100, 0.45, 1.25),
     lyricGapHideSeconds: clamp(Number(body.lyricGapHideSeconds ?? 2.5), 0, 20),
+    lyricOffsetSeconds: clamp(Number(body.lyricOffsetSeconds ?? 0), -30, 30),
+    aspectRatio: Object.hasOwn(aspectRatios, body.aspectRatio) ? body.aspectRatio : "16:9",
+    resolution: Object.hasOwn(resolutionHeights, body.resolution) ? body.resolution : "1080p",
+    outputFps: [30, 60].includes(Number(body.outputFps)) ? Number(body.outputFps) : 30,
+    quality: Object.hasOwn(qualityCrf, body.quality) ? body.quality : "standard",
+    outputSlug: normalizeSlug(body.outputSlug, "versemotion-render"),
+    imageFit: body.imageFit === "contain" ? "contain" : "cover",
+    backgroundDarken: clamp(Number(body.backgroundDarken ?? 45) / 100, 0, 0.85),
+    backgroundBlur: clamp(Number(body.backgroundBlur ?? 0), 0, 40),
+    backgroundZoom: clamp(Number(body.backgroundZoom ?? 4), 0, 20),
+    vignetteStrength: clamp(Number(body.vignetteStrength ?? 100) / 100, 0, 1),
   };
 };
 
@@ -303,6 +367,7 @@ const buildRenderProps = (job, lyrics) => {
   const videoSrc = copyPublic(job.videoPath);
   const imageSrc = copyPublic(job.imagePath);
   const audioSrc = copyPublic(job.audioPath);
+  const dimensions = getRenderDimensions(job.aspectRatio, job.resolution);
 
   return {
     sourceType: job.sourceType,
@@ -313,8 +378,21 @@ const buildRenderProps = (job, lyrics) => {
     enabledStyles: job.enabledStyles,
     enabledVisualizers: job.enabledVisualizers,
     overlayOpacity: job.overlayOpacity,
+    lyricFontScale: job.lyricFontScale,
     lyricGapHideSeconds: job.lyricGapHideSeconds,
+    lyricOffsetSeconds: job.lyricOffsetSeconds,
     renderDurationSeconds: job.renderDurationSeconds,
+    outputWidth: dimensions.width,
+    outputHeight: dimensions.height,
+    outputFps: job.outputFps,
+    aspectRatio: job.aspectRatio,
+    resolution: job.resolution,
+    quality: job.quality,
+    imageFit: job.imageFit,
+    backgroundDarken: job.backgroundDarken,
+    backgroundBlur: job.backgroundBlur,
+    backgroundZoom: job.backgroundZoom,
+    vignetteStrength: job.vignetteStrength,
   };
 };
 
@@ -327,11 +405,12 @@ const renderJob = async (job) => {
     });
 
     const lrcSource = fs.readFileSync(job.lrcPath, "utf8");
-    const lyrics = parseLrc(lrcSource);
+    const lyrics = shiftLyrics(parseLrc(lrcSource), job.lyricOffsetSeconds);
     const sourceDurationSeconds = await probeDurationSeconds(job.audioPath);
     job.renderDurationSeconds = sourceDurationSeconds;
     const videoOnlyPath = path.join(job.renderDir, "video-only.mp4");
-    const finalPath = path.join(job.renderDir, "final.mp4");
+    const finalName = `${job.outputSlug}.mp4`;
+    const finalPath = path.join(job.renderDir, finalName);
     const props = buildRenderProps(job, lyrics);
 
     setJob(job.id, {
@@ -352,6 +431,8 @@ const renderJob = async (job) => {
         "--codec=h264",
         "--overwrite",
         "--muted",
+        "--crf",
+        String(qualityCrf[job.quality] ?? qualityCrf.standard),
         "--props",
         JSON.stringify(props),
       ],
@@ -392,7 +473,7 @@ const renderJob = async (job) => {
       status: "complete",
       progress: 100,
       message: "Render complete",
-      outputUrl: `/renders/${job.id}/final.mp4`,
+      outputUrl: `/renders/${job.id}/${finalName}`,
       child: null,
     });
   } catch (error) {
@@ -407,6 +488,48 @@ const renderJob = async (job) => {
 
 app.use(express.static(uiRoot));
 app.use("/renders", express.static(rendersRoot));
+
+app.get("/api/presets", (_req, res) => {
+  const presets = fs
+    .readdirSync(presetsRoot, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+    .map((entry) => {
+      const id = entry.name.replace(/\.json$/u, "");
+      const file = JSON.parse(fs.readFileSync(path.join(presetsRoot, entry.name), "utf8"));
+
+      return {
+        id,
+        name: file.name || id,
+        settings: file.settings || {},
+      };
+    });
+
+  res.json({ presets });
+});
+
+app.post("/api/presets", (req, res) => {
+  try {
+    const name = String(req.body?.name || "").trim();
+    const settings = req.body?.settings;
+
+    if (!name) {
+      throw new Error("Preset name is required.");
+    }
+
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+      throw new Error("Preset settings are required.");
+    }
+
+    const id = `local-${normalizeSlug(name, "preset")}`;
+    const preset = { name, settings };
+    fs.writeFileSync(path.join(presetsRoot, `${id}.json`), `${JSON.stringify(preset, null, 2)}\n`, "utf8");
+    res.json({ id, ...preset });
+  } catch (error) {
+    res.status(400).json({
+      error: error instanceof Error ? error.message : "Unable to save preset.",
+    });
+  }
+});
 
 app.post(
   "/api/render",
@@ -449,10 +572,12 @@ app.post(
         prefix: "preview",
       });
       const lrcSource = fs.readFileSync(job.lrcPath, "utf8");
-      const lyrics = parseLrc(lrcSource);
+      const lyrics = shiftLyrics(parseLrc(lrcSource), job.lyricOffsetSeconds);
+      const sourceDurationSeconds = await probeDurationSeconds(job.audioPath);
+      job.renderDurationSeconds = sourceDurationSeconds;
       const props = buildRenderProps(job, lyrics);
-      const firstLyricFrame = Math.max(0, Math.round((lyrics[0]?.start ?? 0) * 30));
-      const previewFrame = Math.max(0, firstLyricFrame + 18);
+      const firstLyricFrame = Math.max(0, Math.round((lyrics[0]?.start ?? 0) * job.outputFps));
+      const previewFrame = Math.max(0, firstLyricFrame + Math.round(job.outputFps * 0.6));
       const outputPath = path.join(job.renderDir, "preview.png");
 
       await runCommand({
