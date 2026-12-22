@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Local Remotion-powered lyric video renderer",
   "repository": {},
-  "license": "UNLICENSED",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "dependencies": {
     "@remotion/cli": "4.0.459",
