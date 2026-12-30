@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import {catalog,journal,readDocument} from './recovery.mjs';
 import {createAIProvider} from './ai-provider.mjs';
+import {createArtworkProvider} from './artwork-provider.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ID = () => randomBytes(24).toString('hex');
@@ -26,7 +27,11 @@ const digest = data => createHash('sha256').update(data).digest('hex');
 class Failure extends Error { constructor(status, message) { super(message); this.status = status; } }
 function requireThat(ok, msg, status=400) { if (!ok) throw new Failure(status,msg); }
 function finiteIndex(n) { return Number.isSafeInteger(n) && n >= 0; }
-function within(dir,p) { const rel=path.relative(dir,p); return rel!=='' && rel!=='..' && !rel.startsWith('..'+path.sep) && !path.isAbsolute(rel); }
+// Rust canonical paths can be verbatim Win32 paths while Node returns DOS paths.
+export function within(dir,p,api=path) {
+  const rel=api.relative(api.toNamespacedPath(dir),api.toNamespacedPath(p));
+  return rel!=='' && rel!=='..' && !rel.startsWith('..'+api.sep) && !api.isAbsolute(rel);
+}
 const mime = {
   '.html':'text/html; charset=UTF-8','.js':'text/javascript; charset=UTF-8','.css':'text/css; charset=UTF-8',
   '.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2',
@@ -104,6 +109,13 @@ export async function startBridge(options) {
   let origin,host,current,storedHash,newDraft,creating=false,regularRequests=0;
   const compare=(value,want)=>typeof value==='string'&&Buffer.byteLength(value)===Buffer.byteLength(want)&&timingSafeEqual(Buffer.from(value),Buffer.from(want));
 
+  const art=createArtworkProvider({config:options.openAIArtwork,scratch,
+    state:()=>({documentId,baseHash:storedHash,projectRoot}),assertDisk:ensureSavedUnchanged,
+    inspectProject:async project=>{let file;try{file=await sibling(JSON.stringify(project));return await inspect(file);}
+      catch{throw new Failure(422,'Local worker rejected the artwork project snapshot.');}finally{await cleanup(file);}},
+    publishPreview:file=>'/resource/'+cap(file,scratch,{type:'image/png'}),
+    revokePreview:url=>capabilities.delete(url.slice('/resource/'.length))});
+
   async function sibling(payload,extension='versemotion.json',onlyName=false) {
     const p=path.join(projectRoot,`.versemotion-bridge-${ID()}.${extension}`);siblings.add(p);
     if(!onlyName)await fs.writeFile(p,payload,{flag:'wx',mode:0o600});return p;
@@ -137,7 +149,7 @@ export async function startBridge(options) {
   }
   function makeHandle(r){return {documentId,project:r.document,missingAssetIds:Object.keys(r.missing)};}
   function docRequest(b){requireThat(b.documentId===documentId,'Unknown document',404);}
-  async function snapshot(b){docRequest(b);requireThat(finiteIndex(b.revision)&&b.project&&typeof b.project==='object'&&!Array.isArray(b.project),'Invalid project snapshot');ai.observe(b);return sibling(JSON.stringify(b.project));}
+  async function snapshot(b){docRequest(b);requireThat(finiteIndex(b.revision)&&b.project&&typeof b.project==='object'&&!Array.isArray(b.project),'Invalid project snapshot');ai.observe(b);art.observe(b);return sibling(JSON.stringify(b.project));}
   function newMarker(){return path.join(scratch,'cancel-'+ID());}
   function flags(marker) {
     return ['--cancel-file',marker,'--cache-dir',cache,...(font?['--font',font]:[])];
@@ -191,7 +203,7 @@ export async function startBridge(options) {
   }
   async function reload(){const {next,hash}=await inspectStable(projectPath);current=next;storedHash=hash;}
   async function activate(file,next,hash) {
-    ai.reset();
+    ai.reset();art.reset();
     await resetPreview();
     await discardPreview(latestPreview?.key);await discardPreview(latestPreview?.previous);latestPreview=null;
     for(const [key,item] of capabilities)if(!item.download)capabilities.delete(key);
@@ -382,6 +394,7 @@ export async function startBridge(options) {
     creating=true;try{await discardDraft(d);return {};}finally{creating=false;}
   }
   const handlers={
+    artCapabilities:art.capabilities,artPrepare:art.prepare,artConfirm:art.confirm,artAccept:art.accept,artCancel:art.cancel,artDiscard:art.discard,
     aiCapabilities:ai.capabilities,aiPrepare:ai.prepare,aiConfirm:ai.confirm,aiCancel:ai.cancel,
     async open(){
       // Normal refresh preserves the handle; a changed base must invalidate stale writers.
@@ -431,7 +444,7 @@ export async function startBridge(options) {
           requireThat(digest(JSON.stringify(rec.project))===digest(JSON.stringify(b.project)),'Conflicting recovery revision',409);
         // Keep the original original on validation failure and refuse external changes.
         await ensureSavedUnchanged();
-        const handle=await fs.open(snap,'r');try{await handle.sync();}finally{await handle.close();}
+        const handle=await fs.open(snap,'r+');try{await handle.sync();}finally{await handle.close();}
         await fs.rename(snap,projectPath);siblings.delete(snap);
         storedHash=digest(await readDocument(projectPath));current=validated;lastSavedRevision=b.revision;
         // If journal cleanup fails *after* publishing, report that Save succeeded.
@@ -545,7 +558,7 @@ export async function startBridge(options) {
           const data=await body(req);
           // Disconnecting the approved request's HTTP connection cancels its
           // provider attempt. Already-submitted requests may still be billed.
-          const disconnect=()=>{if(!res.writableEnded&&method==='aiConfirm')ai.cancel(data);};
+          const disconnect=()=>{if(res.writableEnded)return;if(method==='aiConfirm')ai.cancel(data);if(method==='artConfirm')art.cancel({reviewId:data.reviewId});};
           res.once('close',disconnect);
           try{json(res,200,await handlers[method](data));}finally{res.off('close',disconnect);}
         }
@@ -571,7 +584,7 @@ export async function startBridge(options) {
     host='127.0.0.1:'+server.address().port;origin='http://'+host;
   }catch(e){await fs.rm(scratch,{recursive:true,force:true});throw e;}
   return {origin,token,url:origin+'/#session='+token,async close(){
-    if(closing)return;closing=true;ai.close();
+    if(closing)return;closing=true;ai.close();await art.close();
     const closed=new Promise(resolve=>server.close(resolve));server.closeIdleConnections();
     await resetPreview();
     await Promise.allSettled([...active].map(p=>p.cancel()));
@@ -584,8 +597,8 @@ export async function startBridge(options) {
     await Promise.allSettled([...siblings].map(cleanup));await fs.rm(scratch,{recursive:true,force:true});
   }};
 }
-function parseArgs(args){
-  const names={'--project':'project','--worker':'worker','--editor-dir':'editorDir','--output-dir':'outputDir','--port':'port','--font':'font','--model':'model'};
+export function parseArgs(args){
+  const names={'--project':'project','--worker':'worker','--editor-dir':'editorDir','--output-dir':'outputDir','--port':'port','--font':'font','--model':'model','--image-model':'imageModel'};
   const o={};let enableOpenAI=false;
   for(let i=0;i<args.length;){
     const flag=args[i++];
@@ -594,10 +607,11 @@ function parseArgs(args){
   }
   requireThat(o.project&&o.worker&&o.outputDir,'Required: --project FILE --worker FILE --output-dir DIR [--editor-dir DIR] [--port 0] [--font FILE]');
   if(o.port!==undefined){o.port=Number(o.port);requireThat(finiteIndex(o.port)&&o.port<=65535,'Invalid port');}
-  requireThat(enableOpenAI?typeof o.model==='string':o.model===undefined,'Optional OpenAI provider requires both --enable-openai and --model MODEL');
+  requireThat(enableOpenAI?!!(o.model||o.imageModel):!o.model&&!o.imageModel,'Optional OpenAI provider requires --enable-openai and at least one explicit --model or --image-model.');
   // Read only on explicit opt-in. Protect native subprocesses (worker, FFmpeg,
   // preview session) by removing the credential from the inherited environment.
-  if(enableOpenAI)o.openAI={enabled:true,model:o.model,apiKey:process.env.OPENAI_API_KEY};
+  if(enableOpenAI&&o.imageModel)o.openAIArtwork={enabled:true,model:o.imageModel,apiKey:process.env.OPENAI_API_KEY};
+  if(enableOpenAI&&o.model)o.openAI={enabled:true,model:o.model,apiKey:process.env.OPENAI_API_KEY};
   delete process.env.OPENAI_API_KEY;
   return o;
 }

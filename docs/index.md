@@ -67,16 +67,26 @@ it references selected existing files relative to the fresh output project
 directory, and refuses overwrite. Keep
 edited documents beside the source so relative asset paths remain valid. Preview and
 export use the same frame evaluation, not a separate approximate compositor.
-See [preview package](../studio/packaging/README.md) for optional local Linux
-staging and compatibility checks. An optional [Linux Tauri/Wry shell](../studio/desktop/README.md)
-builds separately from the worker/editor, requires GTK/WebKitGTK development
-prerequisites and a graphical session for window tests, and does not build an
-installer. For optional scoped edits, the [fake-provider demo](../studio/ai/README.md)
-remains offline by default. The [optional source launcher](../studio/ai/README.md#source-developer-launcher)
-requires explicit enablement and model selection, server-side credentials and
-one confirmed review per possible paid request. It has only mock-provider
-evidence; routine verification must not access real credentials or make API
-requests. Portable/desktop launchers retain the offline default.
+See [preview package](../studio/packaging/README.md) for platform-specific local
+staging and host checks (Linux verified; Windows x64 source path). The optional
+[native Tauri/Wry shell](../studio/desktop/README.md) builds separately from the
+worker/editor and requires the relevant platform's development packages and
+graphical session for window tests; it does not build an installer. The
+[native host acceptance workflow](../studio/desktop/ci/README.md) is a test
+recipe on a separate opt-in branch only. Do not trigger it without agreement
+on runner use; ordinary feature pushes and PRs do not schedule these jobs.
+Windows-native execution and clean-host installers remain unverified.
+
+For optional scoped edits, the [fake-provider demo](../studio/ai/README.md)
+remains offline by default. The [external AI paths](AI_INTEGRATION.md) in the
+direct bridge require explicit opt-in (`--enable-openai`), compatible text/image model
+IDs, a server-side credential and one reviewed confirmation per possible paid
+request. The staged browser and desktop launchers use the value-taking
+`--enable-openai true` option instead; both forms require explicit model selection. Artwork is prompt-only, low-quality, one PNG with one of three fixed
+sizes. The bridge independently decodes it, and a separate local Apply/Undo
+and Save control the new image reference. Use synthetic assets and injected
+transport in routine verification; no actual API requests, keys or charges.
+Every launcher retains the offline default.
 
 ## Evidence on demand
 
@@ -95,8 +105,12 @@ requests. Portable/desktop launchers retain the offline default.
 | Does recovery survive launcher death? | `node studio/tests/recovery_smoke.mjs --worker "$worker"` | Actual native validation and a fresh bridge after SIGKILL; original bytes remain until explicit Save. Not a hardware power-loss test. |
 | Does warm preview reduce latency without changing pixels? | Follow the [seeded worker benchmark](../studio/worker/benchmarks/README.md) and the [loopback benchmark](../studio/bridge/README.md#frame-delivery-microbenchmark). | Serial synthetic seeks, decoded RGBA parity and measured PNG publication/HTTP byte-delivery times. Separate browser decode/paint and realtime playback tests are still needed. |
 | Can the optional proposal model and adapter fail safely? | `node --test studio/ai/proposal.test.mjs studio/ai/openai.test.mjs studio/bridge/ai-provider.test.mjs studio/bridge/bridge.test.mjs` | Scoped validation, stale revision, preview/apply/undo, one-shot review/consent, timeout, bounded mocked responses, sanitized errors and authenticated loopback routes. No real API calls. |
-| Can the optional Linux native shell be verified? | `cargo +1.91.1 test --locked --manifest-path studio/desktop/Cargo.toml` and `node --test studio/desktop/launch.test.mjs studio/packaging/packaging.test.mjs` | Pinned native compilation/URL guard and launcher lifecycle. Follow [transport smoke and graphical checks](../studio/desktop/README.md#verification) separately. Not a native GUI or installer pass. |
-| Can the Linux preview bundle be verified? | `node --test studio/packaging/packaging.test.mjs` | Staging, integrity and host checks; not a native installer. |
+| Can the artwork transport and local asset flow fail safely? | `node --test studio/ai/artwork.test.mjs studio/bridge/artwork-provider.test.mjs` | One-shot consent; strict bounded PNG-only response; local decoder, stale draft, no-clobber and cancellation behavior. Mock HTTP only. |
+| Does the artwork dialog work in the local browser? | `python3 studio/editor/tests/artwork-browser.py --chromium /usr/bin/chromium` | Build editor first; Playwright and Pillow; real Chromium with mocked bridge. Disclosure, decoded preview, compact layout, late cancellation, apply/undo. |
+| Does accepted artwork render and survive an offline reopen? | `python3 studio/tests/artwork_native_e2e.py --worker "$worker" --chromium /usr/bin/chromium` | Real worker, loopback bridge, editor and injected fake transport; independent fixture pixels, original-media preservation, save/reopen and decoded three-frame export. See script help for other paths. |
+| Can the optional native shell be verified? | `cargo +1.91.1 test --locked --manifest-path studio/desktop/Cargo.toml` and `node --test studio/desktop/launch.test.mjs studio/packaging/packaging.test.mjs` | Pinned native compilation/URL guard and launcher lifecycle. Follow [transport smoke and graphical checks](../studio/desktop/README.md#verification) separately. Not a native GUI or installer pass. |
+| Can local staging be verified? | `node --test studio/packaging/packaging.test.mjs` | Staging, integrity and host checks; not a native installer. |
+| Do native acceptance predicates reject false success? | `node --test studio/desktop/ci/acceptance.test.mjs` and `python3 -B studio/desktop/ci/window_test.py` | Media and OCR positive/negative control tests. [Native CI recipe](../studio/desktop/ci/README.md) describes the real staged export and Linux window gates; predicates alone are not those host checks. |
 | Did app contracts regress? | `npm run check` | Existing reference checks; no performance claim. |
 | Did an M0 adapter regress? | `npm test` | Benchmark adapter and sync fixtures (Node 24); short synthetic media. Inspect skips, not only the exit code. Use `node --test tools/benchmark/ass.test.mjs` to narrow the check. |
 | Does the visual comparison detect a missing overlay? | `npm run eval` | Small FFmpeg identity and negative controls using Python 3, NumPy and Pillow; neither an end-user export nor a 900-frame timing run. |

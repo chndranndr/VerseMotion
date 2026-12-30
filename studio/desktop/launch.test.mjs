@@ -7,6 +7,9 @@ import {ownWindow,parseArgs} from './launch.mjs';
 test('accepts only a local bundle, native binary, document and destination, no public port/URL',()=>{
   const args=['--bundle','Local Bundle','--shell','Studio Shell','--project','My Doc','--output-dir','My Outputs'];
   assert.deepEqual(parseArgs(args),{bundle:'Local Bundle',shell:'Studio Shell',bridgeArgs:args.slice(4)});
+  const opt=[...args,'--enable-openai','true','--image-model','gpt-image-example'];
+  assert.deepEqual(parseArgs(opt).bridgeArgs,opt.slice(4));
+  assert.throws(()=>parseArgs([...args,'--api-key','never-allowed']));
   for(const bad of [[...args,'--port','9876'],[...args,'--url','https://example.invalid'],[...args,'--project','Wrong'],args.slice(0,-1)]) assert.throws(()=>parseArgs(bad));
 });
 for (const outcome of ['success','startup failure','abnormal exit']) test('owns shell and closes bridge on '+outcome,async()=>{

@@ -5,6 +5,8 @@ mod media;
 mod preview;
 mod util;
 mod waveform;
+#[cfg(windows)]
+mod windows_host;
 use media::{Encoder, Inputs};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -292,6 +294,10 @@ fn run_task(
     }
 }
 fn budget(dir: &Path, bytes: u64) -> Result<()> {
+    #[cfg(windows)]
+    if windows_host::free_bytes(dir)? < bytes {
+        return Err(format!("insufficient disk space: estimated {bytes} bytes").into());
+    }
     #[cfg(unix)]
     {
         use std::{ffi::CString, mem::MaybeUninit, os::unix::ffi::OsStrExt};
@@ -495,6 +501,16 @@ fn run(st: &mut &'static str) -> Result<Value> {
     Ok(result)
 }
 fn main() {
+    // Own all descendant FFmpeg/FFprobe processes even when the GUI force-stops
+    // this worker. Internal modes already inherit the invoking worker's job.
+    #[cfg(windows)]
+    if !matches!(std::env::args_os().nth(1).as_deref().and_then(OsStr::to_str),
+        Some("--internal-job" | "--internal-create" | "--internal-analysis")) {
+        if let Err(e) = windows_host::own_process_tree() {
+            message("starting", &e);
+            std::process::exit(1);
+        }
+    }
     let mut args = std::env::args_os().skip(1);
     match args.next().as_deref().and_then(OsStr::to_str) {
         Some("preview-session") => {

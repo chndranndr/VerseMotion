@@ -1,6 +1,6 @@
-# Native window (local Linux source preview)
+# Native window (local source preview)
 
-A Tauri 2 / Wry / WebKitGTK shell for the existing Studio editor. It starts with an explicitly selected local document. It does not ship a Windows executable, an installer, a native file picker, an embedded Node/FFmpeg runtime or any cloud service. **Do not redistribute the staged bundle** until its third-party notices and target-platform checks are complete.
+A Tauri 2 / Wry shell (WebKitGTK or WebView2) for the existing Studio editor. It starts with an explicitly selected local document. It does not ship a prebuilt executable, an installer, a native file picker, an embedded Node/FFmpeg runtime or any cloud service. **Do not redistribute the staged bundle** until its third-party notices and target-platform checks are complete.
 
 ## Build and run
 
@@ -19,6 +19,37 @@ node studio/desktop/launch.mjs \
 ```
 
 With dependencies previously fetched, append `--offline` to the Cargo build. A Wayland or X11 display is required to present the actual window. The shell lockfile deliberately targets the same Rust 1.91 toolchain as the worker. `bundle.active=false`: running Cargo does **not** make or sign an installer.
+
+## Windows x64 developer launch
+
+Stage the matching [Windows package](../packaging/README.md#windows-x64-source-build-powershell)
+locally. With Visual Studio C++ tools, WebView2 and a Windows interactive session:
+
+```powershell
+cargo +1.91.1 build --locked --manifest-path studio/desktop/Cargo.toml
+$shell = (Resolve-Path studio/desktop/target/debug/versemotion-desktop.exe).Path
+& $shell --version
+node studio/desktop/launch.mjs --bundle '.tmp/Studio preview' --shell $shell --project 'C:\My project\first.versemotion.json' --output-dir 'C:\My exports'
+```
+
+Use the actual shell from `CARGO_TARGET_DIR` if configured. The source-local
+supervisor passes the session through stdin, not in process arguments. Worker
+process trees use a Windows Job Object; an environment that does not permit
+attaching a kill-on-close job fails before media work starts. A successful
+transport check or binary version probe does not verify WebView2 input, layout,
+playback, an offline install, or a signed update.
+
+## Optional provider opt-in
+
+The local supervisor remains offline by default. If choosing an external
+provider, set the creator's server credential through a protected process
+environment and append the same key/value options as the staged launcher,
+for example `--enable-openai true --image-model GPT_IMAGE_MODEL_ID` or
+`--enable-openai true --model TEXT_MODEL_ID`; one enable flag suffices for
+both explicit model IDs. Never pass the key as an argument or WebView value.
+Only in-editor review and confirmation authorize a provider request. See
+[the consent and local artwork flow](../../docs/AI_INTEGRATION.md). No live
+provider, billing or native WebView artwork experience is certified.
 
 ## Session and lifecycle
 

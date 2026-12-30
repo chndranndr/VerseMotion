@@ -76,3 +76,20 @@ fn all_bad_and_ambiguous_imports_not_published() {
         assert!(!f.0.join("new.json").exists());
     }
 }
+
+#[test]
+fn overwrite_refuses_a_hard_link_to_the_imported_lyrics() {
+    let f = Fixture::new();
+    let src = f.0.join("source.lrc");
+    let dest = f.0.join("hard-linked-lyrics.json");
+    fs::write(&src, "[00:00.00]Protected").unwrap();
+    fs::hard_link(&src, &dest).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_versemotion-worker"))
+        .args(["import-lrc", "--project"]).arg(f.0.join("original.json"))
+        .args(["--layer", "captions", "--lrc"]).arg(&src)
+        .arg("--output").arg(&dest).arg("--overwrite").output().unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("refusing to overwrite imported lyrics"));
+    assert_eq!(fs::read(&dest).unwrap(), b"[00:00.00]Protected");
+    assert_eq!(fs::read(&src).unwrap(), b"[00:00.00]Protected");
+}

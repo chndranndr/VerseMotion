@@ -2,7 +2,7 @@
 
 The browser editor can drive the actual Rust worker with a project and export directory explicitly chosen when launching the server. This is a local development integration, **not** a production desktop sandbox or installer.
 
-Build the editor and worker according to their READMEs; use Node.js 22+ (no additional npm dependencies here). Example from repository root:
+Build the editor and worker according to their READMEs; use Node.js 24 (no additional npm dependencies here). Example from repository root:
 
 ```sh
 mkdir -p /path/to/exports
@@ -57,7 +57,7 @@ different root does not migrate old drafts. This preview is intended for one
 editor tab and one launcher, not simultaneous multi-writer editing. A hardware
 power-loss guarantee across filesystems is not claimed.
 
-## Optional paid edit requests (source developer launcher only)
+## Optional paid edit requests
 
 The editor's local edit demo works offline. See [optional provider](../ai/README.md)
 for explicit opt-in configuration and consent. `aiCapabilities` reports disabled
@@ -67,7 +67,7 @@ the opaque reviewed ID and explicit agreement to transfer and billing risk.
 `aiCancel` invalidates a matching review or aborts a matching in-flight attempt.
 Only the server can hold the configured credential; the browser sees no key.
 No retry, implicit network call, arbitrary recipient, or automatic Apply. The
-portable and desktop launcher defaults have no provider enabled. Tests use
+portable and desktop launchers also accept explicit opt-in options, but default to no provider enabled. Tests use
 only injected mock responses; provider compatibility is not live-verified.
 
 ## Focused checks
@@ -105,3 +105,32 @@ fast-lossless cold **737 ms**, warm p50 **48 ms**, p95 **189 ms**. All **17/17**
 decoded frames matched; the current worker returned active lyric bounds on all
 17. This materially improves warm seeks but does **not** establish a general
 sub-100 ms end-to-end target, 30 fps playback, or performance on video sources.
+
+## Optional artwork generation
+
+The source launcher stays offline unless explicitly configured. Use Node 24 and
+local FFmpeg/FFprobe. To enable artwork, provide a server-side
+`OPENAI_API_KEY` through your normal secret mechanism and launch the bridge
+with `--enable-openai --image-model YOUR_GPT_IMAGE_MODEL`. Use `--model`
+only if also enabling text proposals. The packaged browser/native supervisor
+requires paired `--enable-openai true --image-model YOUR_GPT_IMAGE_MODEL`
+instead (optionally append `--model YOUR_TEXT_MODEL`). No provider, model or key
+is selected by default. The browser never receives the credential. A review makes no
+external request. Generating once requires explicit consent to sending the
+displayed prompt and settings to OpenAI and to possible charges; cancellation
+does not guarantee a refund. Project files, paths, lyrics, reference images and
+audio are never included by the host.
+
+Only an existing image layer can be replaced. Reviews expire after two
+minutes; locally decoded draft previews expire after five. Review the literal prompt (up to 2,048 UTF-16 code units), explicit model, recipient, one low-quality PNG and its exact size (1024×1024, 1536×1024 or 1024×1536). The approved image
+is independently probed and decoded, then re-encoded to metadata-free PNG.
+Discarding, editing, or reopening revokes its preview. Apply writes a new
+unique PNG beside the project and returns an edited snapshot, without changing
+the original image or saving the project. Undo can restore the old reference;
+Save is separate. An accepted image stays on disk for undo or recovery even
+if the edit is subsequently undone. Use a project folder on a filesystem that
+supports hard links for atomic no-overwrite asset publication.
+
+Run `node --test studio/bridge/artwork-provider.test.mjs` to exercise consent,
+scope, draft lifecycle, failure handling, and the real local decoder using
+synthetic pixels and mocked HTTP. This test does not use an OpenAI account.

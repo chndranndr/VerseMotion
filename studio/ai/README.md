@@ -1,6 +1,6 @@
-# Optional scoped edits – M4 local demonstration and opt-in adapter
+# Optional scoped edits and artwork – M4 local demonstration and opt-in adapters
 
-**The editor's default provider is a fake, deterministic local demo.** The optional Node-only OpenAI adapter is connected to the source-development bridge through an explicit two-stage review; the launcher disables it by default. It has not been tested with a live provider. No credential is included, and routine tests neither read credentials nor send provider requests. Manual editing and rendering do not depend on it.
+**The editor's default provider is a fake, deterministic local demo.** The optional Node-only OpenAI adapter is connected to the source-development bridge through an explicit two-stage review; all local launchers disable external providers by default. It has not been tested with a live provider. No credential is included, and routine tests neither read credentials nor send provider requests. Manual editing and rendering do not depend on it.
 
 Example against a validated, already-open v1 project:
 
@@ -30,7 +30,7 @@ Use M2's own undo/redo so applied changes are ordinary undoable project values. 
 - Numerical limits: opacity 0–1, text X/Y and waveform Y within canvas, font size 1–512 px or canvas height, whichever is lower, pulse gain 0–1. Colors must be six-digit sRGB hex strings. Media/layer creation, code, URLs, paths, lyrics, asset IDs, durations and keyframe edits are not supported. A base opacity edit is not offered when an animated opacity track overrides it.
 - An external proposal provider receives only explicit prompt, selected scene ID/timing/revision, selected editable layers' IDs/types, allowable scalar values and ranges. No project title, lyrics, raw media, local paths, font names, credentials or unrelated layers are copied. The user may type sensitive text themselves: the prompt is included verbatim, so review it too if introducing external transfer. Providers are trusted application adapter code, not user-provided executable modules.
 - `requestProposal` invokes a provider exactly once; no automatic retry or apply. Default timeout 10 s, bounded to 30 s, forwards abort to the adapter, ignores late output and maps refusal/quota/cancel/timeout/failed responses to safe errors without SDK details. Adapters must honor the signal and bound response body size before JSON parsing; JavaScript cannot preempt arbitrary synchronous code. A future service must disclose that cancellation after submission may still incur charges. Never supply provider credentials to this provider-neutral module.
-- Real artwork generation requires a separate consent, decoded-image validation, controlled local asset storage and undo flow. None is implemented. Reopening/exporting an accepted scalar edit depends only on saved project values.
+- Image generation uses a [separate prompt-only artwork transport](ARTWORK.md) and its own consent. The [artwork workflow](../../docs/AI_INTEGRATION.md#generated-artwork--optional-local-workflow) implements separate bridge decoding, uniquely named local asset storage, and undo. Reopening/exporting an accepted scalar edit depends only on saved project values.
 
 ## Optional external adapter (server process only; disabled by default)
 
@@ -98,8 +98,7 @@ messages, tool calls, quota, missing credentials and malformed data all fail
 closed; API errors are sanitized. Keep the usual `requestProposal` timeout
 and abort signal, and independently revalidate the returned proposal.
 
-Before declaring live provider compatibility, complete a separate security/privacy review, fresh human confirmation and a deliberately authorized live verification. No key, API call, pricing test, model output, generated artwork or
-billing action was used in these tests. Offline support remains independent.
+Before declaring live provider compatibility, complete a separate security/privacy review, fresh human confirmation and a deliberately authorized live verification. No real key, API call, pricing test, live model output or billing action was used in these tests. Artwork fixtures are synthetic local PNGs, not live model output. Offline support remains independent.
 
 ### Source developer launcher
 
@@ -114,9 +113,21 @@ environment, append these explicit flags to the documented
 
 The shell fragment above is flags for the source launcher, not a standalone
 command. Never put a key in a command-line argument, project file or screenshot.
-Both flags are required; missing/invalid configuration fails closed. The
+Both flags are required for external scalar proposals. For artwork instead, use `--enable-openai --image-model MODEL_ID`; for both features, supply both explicit model IDs. Missing/invalid configuration fails closed. See the [image request review](ARTWORK.md) and [local artwork acceptance flow](../bridge/README.md#optional-artwork-generation). The
 credential is read only on opt-in and removed from the inherited worker
-environment. The regular portable/desktop launchers keep the offline default.
+environment. The packaged browser and native supervisors accept paired
+options instead of the direct source bridge's bare switch:
+
+```sh
+--enable-openai true --model MODEL_ID
+--enable-openai true --image-model GPT_IMAGE_MODEL_ID
+```
+
+These are alternative option fragments to append to the [staged browser](../packaging/README.md)
+or [native shell](../desktop/README.md) launch command; supply the enable flag
+only once if enabling both. They still default to offline. A model ID selects
+an adapter's model, not permission to send a request; explicit review and
+consent in the editor remain mandatory.
 
 In **Edit proposals**, the deterministic local demo stays available. **Review
 external request** displays the exact sanitized context, recipient, model,
@@ -146,6 +157,8 @@ Six groups of tests using the committed synthetic First cut design: exact demo c
 
 Seven further adapter test groups inject a fake fetch (it never uses the default network transport): exact approved outgoing body, missing authorization, stale context and one-shot consumption, strict response envelopes and sanitized errors, local validation of model output, bounded/malformed bodies, cancellation/timeout. Node 24.24.0: 13/13 combined tests pass.
 
-Requirement relationship: optional portion of P3 and P7 (scene edits and offline operation) demonstrated at the transaction-model boundary. This does **not** establish completion of M4, real provider privacy/billing UX, artwork or editor UI/renderer E2E parity. Rollback is simply omitting this optional module or undoing its accepted local transaction.
+Requirement relationship: optional portion of P3 and P7 (scene edits and offline operation) demonstrated at the transaction-model boundary. These scalar-proposal tests do **not** establish live provider compatibility, billing/privacy guarantees or broader renderer parity. Separate artwork tests cover its image-specific transport, browser consent, local decoding and offline native render/export path. Rollback is simply omitting this optional module or undoing its accepted local transaction.
 
 Five bridge-module groups and two loopback tests use injected fetch responses only; exact disclosure, disabled-by-default and missing configuration, one-shot consent, no private project fields, expiry/cancel, stale scope/snapshot/document and disk conflicts, invalid model proposals, quota/refusal/error, and unchanged project files until separately applied are checked.
+
+Artwork verification uses `node --test studio/ai/artwork.test.mjs studio/bridge/artwork-provider.test.mjs` and the browser/native end-to-end commands in [the evidence guide](../../docs/index.md#evidence-on-demand). Each uses synthetic artwork and injected HTTP; no OpenAI account or real API call.

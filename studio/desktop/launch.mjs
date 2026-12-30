@@ -4,13 +4,14 @@ import {spawn} from 'node:child_process';
 import {accessSync,constants,lstatSync,realpathSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {targetNames} from '../packaging/runtime.mjs';
 import {verify,argumentsFor} from '../packaging/launch.mjs';
 
 export function parseArgs(args) {
   const opts = new Map();
   for (let i = 0; i < args.length; i += 2) {
     const [key,value] = args.slice(i,i+2);
-    if (!['--bundle','--shell','--project','--output-dir','--font'].includes(key) || opts.has(key) || !value || value.startsWith('--')) throw Error('Invalid or duplicate local desktop option');
+    if (!['--bundle','--shell','--project','--output-dir','--font','--enable-openai','--model','--image-model'].includes(key) || opts.has(key) || !value || value.startsWith('--')) throw Error('Invalid or duplicate local desktop option');
     opts.set(key, value);
   }
   for (const key of ['--bundle','--shell','--project','--output-dir']) if (!opts.has(key)) throw Error('Required: --bundle DIR --shell FILE --project FILE --output-dir DIR');
@@ -45,11 +46,12 @@ export async function ownWindow(bridge, executable, spawnWindow=spawn) {
 }
 
 export async function runDesktop(args) {
-  if (process.platform !== 'linux' || !(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) throw Error('A local Linux graphical display is required (the portable browser launcher is separate).');
+  const names=targetNames();
+  if (process.platform === 'linux' && !(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) throw Error('A local Linux graphical display is required (the portable browser launcher is separate).');
   const opts = parseArgs(args);
   const bundle = realpathSync(opts.bundle);
   const executable = realpathSync(opts.shell);
-  if (executable !== path.resolve(opts.shell) || path.basename(executable) !== 'versemotion-desktop' || !lstatSync(executable).isFile()) throw Error('Select the locally built versemotion-desktop executable');
+  if (executable !== path.resolve(opts.shell) || path.basename(executable) !== names.desktop || !lstatSync(executable).isFile()) throw Error('Select the locally built versemotion-desktop executable');
   accessSync(executable, constants.X_OK);
   await ownWindow(await startVerifiedBridge(bundle, opts.bridgeArgs), executable);
 }
@@ -57,10 +59,9 @@ export async function runDesktop(args) {
 export async function startVerifiedBridge(bundle, bridgeArgs) {
   verify(bundle);  // Same staged worker hashes, runtime checks and host restriction as the portable fallback.
   const [modulePath, ...pairs] = argumentsFor(bundle,bridgeArgs);
-  const k = {'--project':'project','--worker':'worker','--editor-dir':'editorDir','--output-dir':'outputDir','--port':'port','--font':'font'};
-  const options = Object.fromEntries(Array.from({length:pairs.length/2},(_,i)=>[k[pairs[2*i]],pairs[2*i+1]]));
+  const {startBridge,parseArgs} = await import(pathToFileURL(modulePath));
+  const options = parseArgs(pairs);
   options.port = 0; // never reuse another session's address
-  const {startBridge} = await import(pathToFileURL(modulePath));
   return startBridge(options);
 }
 

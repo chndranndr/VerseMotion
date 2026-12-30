@@ -78,7 +78,26 @@ export interface AIReview {
     requestStorage: false;
   };
 }
+export type ArtSize = "1536x1024" | "1024x1024" | "1024x1536";
+export interface ArtScope extends Snapshot {
+  sceneId: string; layerId: string; prompt: string; size: ArtSize;
+}
+export interface ArtTicket {
+  reviewId: string; expiresAt: number;
+  review: { provider: "OpenAI"; endpoint: string; model: string; prompt: string;
+    size: ArtSize; outputFormat: "png"; quality: "low"; count: 1;
+    mayCharge: true; cancellationMayStillCharge: true; };
+}
+export interface ArtCandidate {
+  candidateId: string; imageUrl: string; width: number; height: number; expiresAt: number;
+}
 export interface StudioBridge {
+  artCapabilities?(): Promise<{ enabled: boolean; model?: string; provider?: "OpenAI" }>;
+  artPrepare?(request: ArtScope): Promise<ArtTicket>;
+  artConfirm?(request: ArtScope & { reviewId: string; confirmExternalTransferAndPossibleCharges: true }): Promise<ArtCandidate>;
+  artCancel?(request: { reviewId: string }): Promise<unknown>;
+  artDiscard?(request: { candidateId: string }): Promise<unknown>;
+  artAccept?(request: ArtScope & { candidateId: string }): Promise<{project: Project; assetId: string}>;
   aiCapabilities?(): Promise<{ enabled: boolean; model?: string; provider?: "OpenAI" }>;
   aiPrepare?(request: AIScope): Promise<AIReview>;
   aiConfirm?(request: AIScope & { reviewId: string; confirmExternalTransferAndPossibleCharges: true }): Promise<{ proposal: Proposal }>;
