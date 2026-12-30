@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {accessSync,constants,lstatSync,realpathSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {targetNames} from '../packaging/runtime.mjs';
 import {verify,argumentsFor} from '../packaging/launch.mjs';
 
 export function parseArgs(args) {
@@ -45,11 +46,12 @@ export async function ownWindow(bridge, executable, spawnWindow=spawn) {
 }
 
 export async function runDesktop(args) {
-  if (process.platform !== 'linux' || !(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) throw Error('A local Linux graphical display is required (the portable browser launcher is separate).');
+  const names=targetNames();
+  if (process.platform === 'linux' && !(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) throw Error('A local Linux graphical display is required (the portable browser launcher is separate).');
   const opts = parseArgs(args);
   const bundle = realpathSync(opts.bundle);
   const executable = realpathSync(opts.shell);
-  if (executable !== path.resolve(opts.shell) || path.basename(executable) !== 'versemotion-desktop' || !lstatSync(executable).isFile()) throw Error('Select the locally built versemotion-desktop executable');
+  if (executable !== path.resolve(opts.shell) || path.basename(executable) !== names.desktop || !lstatSync(executable).isFile()) throw Error('Select the locally built versemotion-desktop executable');
   accessSync(executable, constants.X_OK);
   await ownWindow(await startVerifiedBridge(bundle, opts.bridgeArgs), executable);
 }

@@ -83,7 +83,8 @@ impl Drop for Scratch {
     }
 }
 pub fn publish(temp: &Path, output: &Path, overwrite: bool) -> Result<()> {
-    fs::File::open(temp)?.sync_all()?;
+    // FlushFileBuffers requires write access on Windows, even for a completed file.
+    fs::OpenOptions::new().write(true).open(temp)?.sync_all()?;
     if overwrite {
         fs::rename(temp, output)?;
     } else {
@@ -104,7 +105,9 @@ pub fn same_file(a: &Path, b: &Path) -> Result<bool> {
         let (x, y) = (a.metadata()?, b.metadata()?);
         return Ok(x.dev() == y.dev() && x.ino() == y.ino());
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    { return Ok(crate::windows_host::file_id(a)? == crate::windows_host::file_id(b)?); }
+    #[cfg(not(any(unix, windows)))]
     Ok(false)
 }
 pub fn freeze(src: &Path, dest: &Path, marker: Option<&Path>) -> Result<()> {

@@ -2,24 +2,23 @@
 // spawned automatically; open the loopback URL printed by the bridge.
 import {readFileSync,realpathSync} from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {spawn} from 'node:child_process';
-import {runtime, hash, file, directory, isWithin} from './runtime.mjs';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {runtime, hash, file, directory, isWithin, targetNames} from './runtime.mjs';
 export function verify(bundle){
   bundle=directory(bundle);
   const mpath=path.join(bundle,'manifest.json');
   if(file(mpath).size>2*1024*1024)throw new Error('oversized bundle manifest');
   const manifest=JSON.parse(readFileSync(mpath,'utf8'));
   if(manifest.version!==1||manifest.notices?.redistributionApproved!==false||!manifest.files)throw new Error('unknown or incomplete local bundle');
-  for(const required of ['bin/versemotion-worker','bridge/server.mjs','bridge/bridge.js','bridge/preview-session.mjs','bridge/recovery.mjs','bridge/ai-provider.mjs','ai/index.mjs','ai/openai.mjs','editor/dist/index.html','launch.mjs','runtime.mjs','LICENSE.txt','THIRD_PARTY_NOTICES.md']) {
+  for(const required of ['bin/'+targetNames().worker,'bridge/server.mjs','bridge/bridge.js','bridge/preview-session.mjs','bridge/recovery.mjs','bridge/ai-provider.mjs','ai/index.mjs','ai/openai.mjs','editor/dist/index.html','launch.mjs','runtime.mjs','LICENSE.txt','THIRD_PARTY_NOTICES.md']) {
     if(!manifest.files[required])throw new Error('incomplete bundle: '+required);
   }
   for(const [rel,expected] of Object.entries(manifest.files)){
     const p=path.resolve(bundle,rel);
-    if(path.isAbsolute(rel)||rel.split('/').some(s=>!s||s==='.'||s==='..')||!isWithin(bundle,p)||realpathSync(p)!==p||
+    if(/[\\:\x00-\x1f]/.test(rel)||path.isAbsolute(rel)||rel.split('/').some(s=>!s||s==='.'||s==='..')||!isWithin(bundle,p)||realpathSync(p)!==p||
       file(p).size!==expected.bytes||hash(p)!==expected.sha256)throw new Error('local bundle integrity check failed: '+rel);
   }
-  const worker=path.join(bundle,'bin/versemotion-worker');
+  const worker=path.join(bundle,'bin/'+targetNames().worker);
   const host=runtime(worker);
   if(host.architecture!==manifest.host.architecture||host.platform!==manifest.host.platform)throw new Error('host differs from package target');
   return {manifest,host};
@@ -38,7 +37,7 @@ export function argumentsFor(bundle,args){
   const port=opts['--port']||'0';
   if(!/^\d+$/.test(port)||Number(port)>65535)throw new Error('invalid port number');
   const result=[path.join(bundle,'bridge/server.mjs'),'--project',project,
-    '--worker',path.join(bundle,'bin/versemotion-worker'),'--editor-dir',path.join(bundle,'editor/dist'),
+    '--worker',path.join(bundle,'bin/'+targetNames().worker),'--editor-dir',path.join(bundle,'editor/dist'),
     '--output-dir',out,'--port',port];
   if(opts['--font']) { const font=realpathSync(opts['--font']);file(font);result.push('--font',font); }
   return result;
@@ -49,10 +48,14 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     const {manifest,host}=verify(bundle);
     if(args.length===1&&args[0]==='--check')console.log(JSON.stringify({status:'ready',scope:manifest.scope,host,redistributionApproved:false},null,2));
     else{
-      const child=spawn(process.execPath,argumentsFor(bundle,args),{stdio:'inherit',cwd:bundle});
-      for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>child.kill(signal));
-      child.on('error',err=>{console.error(err.message);process.exitCode=1;});
-      child.on('exit',(status,signal)=>{process.exitCode=status??(signal==='SIGINT'?130:1);});
+      const [server,...pairs]=argumentsFor(bundle,args);
+      const {startBridge,parseArgs}=await import(pathToFileURL(server));
+      const bridge=await startBridge(parseArgs(pairs));
+      console.log(JSON.stringify({url:bridge.url}));
+      let stopping=false;
+      const stop=async()=>{if(stopping)return;stopping=true;try{await bridge.close();}catch(e){console.error(e.message);process.exitCode=1;}};
+      process.once('SIGINT',stop);process.once('SIGTERM',stop);
+
     }
   }catch(err){console.error(err.message);process.exitCode=1;}
 }

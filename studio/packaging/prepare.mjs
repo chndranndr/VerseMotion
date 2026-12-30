@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {runtime, file, directory, isWithin, hash, command} from './runtime.mjs';
+import {runtime, file, directory, isWithin, hash, command, targetNames} from './runtime.mjs';
 
 const sourceRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const MB=1024*1024;
@@ -64,7 +64,8 @@ export function stage({root=sourceRoot, worker, out}) {
   try { fs.lstatSync(target); throw new Error('output already exists; refusing overwrite: '+target); }
   catch(e){if(e.code!=='ENOENT')throw e;}
   worker=path.resolve(root,worker);
-  if(path.basename(worker)!=='versemotion-worker') throw new Error('expected trusted built versemotion-worker binary');
+  const workerName=targetNames().worker;
+  if(path.basename(worker)!==workerName) throw new Error('expected trusted built versemotion-worker binary');
   const host=runtime(worker);
   const bridge=directory(path.join(root,'studio/bridge'));
   const dist=directory(path.join(root,'studio/editor/dist'));
@@ -75,7 +76,7 @@ export function stage({root=sourceRoot, worker, out}) {
     if(info.size===0||info.size>max) throw new Error('empty or oversized bundle input: '+src);
     queue.push({src,relative});
   }
-  add(worker,'bin/versemotion-worker',64*MB);
+  add(worker,'bin/'+workerName,64*MB);
   add(path.join(root,'LICENSE'),'LICENSE.txt',MB);
   add(path.join(dist,'index.html'),'editor/dist/index.html',MB);
   // Only generated Vite JS/CSS. Refuse any unexpected assets instead of copying
@@ -94,7 +95,7 @@ export function stage({root=sourceRoot, worker, out}) {
   add(path.join(root,'studio/packaging/runtime.mjs'),'runtime.mjs',MB);
   const notices=copyNoticeSources(root,add);
   const revision=command('git',['-C',root,'rev-parse','HEAD'],{required:false});
-  const scope='Linux local browser preview; not a native installer or distribution-ready artifact';
+  const scope=host.platform+' '+host.architecture+' local browser preview; not a native installer or distribution-ready artifact';
   // Exclusive mkdir and copy; no destructive cleanup. Manifest written last marks a complete stage.
   fs.mkdirSync(target,{mode:0o700});
   const files={};

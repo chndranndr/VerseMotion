@@ -431,7 +431,7 @@ export async function startBridge(options) {
           requireThat(digest(JSON.stringify(rec.project))===digest(JSON.stringify(b.project)),'Conflicting recovery revision',409);
         // Keep the original original on validation failure and refuse external changes.
         await ensureSavedUnchanged();
-        const handle=await fs.open(snap,'r');try{await handle.sync();}finally{await handle.close();}
+        const handle=await fs.open(snap,'r+');try{await handle.sync();}finally{await handle.close();}
         await fs.rename(snap,projectPath);siblings.delete(snap);
         storedHash=digest(await readDocument(projectPath));current=validated;lastSavedRevision=b.revision;
         // If journal cleanup fails *after* publishing, report that Save succeeded.
@@ -584,7 +584,7 @@ export async function startBridge(options) {
     await Promise.allSettled([...siblings].map(cleanup));await fs.rm(scratch,{recursive:true,force:true});
   }};
 }
-function parseArgs(args){
+export function parseArgs(args){
   const names={'--project':'project','--worker':'worker','--editor-dir':'editorDir','--output-dir':'outputDir','--port':'port','--font':'font','--model':'model'};
   const o={};let enableOpenAI=false;
   for(let i=0;i<args.length;){

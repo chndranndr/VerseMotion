@@ -90,6 +90,17 @@ struct State {
     inputs: media::Inputs,
     scratch: Scratch,
 }
+// Win32 input uses C:\... while fs::canonicalize returns a verbatim path.
+// Comparing validated parent directories, not path prefixes, keeps the scope.
+fn direct_child(file: &Path, root: &Path) -> Result<bool> {
+    let Some(parent) = file.parent() else { return Ok(false); };
+    if parent == root { return Ok(true); }
+    #[cfg(windows)]
+    if file.is_absolute() && !file.components().any(|c| c == std::path::Component::ParentDir) {
+        return Ok(parent.canonicalize()? == root);
+    }
+    Ok(false)
+}
 impl State {
     fn input(&mut self, p: &Path) -> Result<(PathBuf, String)> {
         let before = stamp(p)?;
@@ -129,7 +140,7 @@ impl State {
     }
     fn render(&mut self, r: &Request) -> Result<Value> {
         let began = Instant::now();
-        if !r.project.is_absolute() || r.project.parent() != Some(&self.root) {
+        if !r.project.is_absolute() || !direct_child(&r.project, &self.root)? {
             return Err("project must be a direct child of the approved root".into());
         }
         let project_file = r.project.canonicalize()?;
@@ -139,7 +150,7 @@ impl State {
             );
         }
         if !r.output.is_absolute()
-            || r.output.parent() != Some(&self.output)
+            || !direct_child(&r.output, &self.output)?
             || r.output.extension() != Some(OsStr::new("png"))
         {
             return Err("output must be a PNG directly in the private output directory".into());

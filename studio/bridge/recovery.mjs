@@ -48,6 +48,9 @@ export function catalog(root,start,sessionKey){
       const item=(await scan()).find(x=>x.id===id);if(!item)fail('Project is no longer available',404);return item.file;}};
 }
 async function syncDir(dir){
+  // Windows does not support fsync on directory handles via Node. The file is
+  // still flushed before same-directory rename; do not promise power-loss durability.
+  if(process.platform==='win32')return;
   const h=await fs.open(dir,'r');try{await h.sync();}finally{await h.close();}
 }
 // A separate per-project key and integrity digest detect torn/edited records;

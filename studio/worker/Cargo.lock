@@ -543,6 +543,7 @@ dependencies = [
  "versemotion-audio",
  "versemotion-core",
  "versemotion-draw",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

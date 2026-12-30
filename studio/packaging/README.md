@@ -1,9 +1,9 @@
-# Local Linux Studio preview package (M3 preparation)
+# Local Studio preview package (M3 preparation)
 
 This is a **local browser preview**, not Tauri, an installer, a self-contained
-app, a cross-platform release, or a completed redistribution review. It lets a
+app, a released application, or a completed redistribution review. It lets a
 developer move the built editor, Node loopback bridge and native worker from a
-source checkout into a fresh directory on a compatible local Linux host. It
+source checkout into a fresh directory on a compatible local Linux or Windows x64 host. Stage a new platform-specific package on that OS; Linux ELF and Windows PE workers are not interchangeable. It
 does not bundle Node, a browser, FFmpeg, FFprobe, system libraries, fonts,
 projects or media. Never pass an untrusted worker executable to the packager.
 
@@ -47,7 +47,7 @@ node /path/to/studio-preview-01/launch.mjs \
 ```
 
 The launcher verifies hashes (integrity, not package authenticity), checks
-worker architecture, linked libraries and FFmpeg H.264/AAC encoders, then runs
+worker architecture, Linux shared libraries and FFmpeg H.264/AAC encoders, then runs
 only the packaged bridge on loopback; the bridge prints a URL containing a
 private session fragment. Open it in a local browser. Keep that URL private and
 stop the process using Ctrl+C. Existing outputs are protected by the bridge and
@@ -57,10 +57,36 @@ not copied into the package. The same worker produces both preview and export.
 
 No npm, Cargo, build tools, network or AI service is needed when launching an
 already-built package on this host. The host must provide Node ≥22, FFmpeg with
-libx264 and AAC, FFprobe, Fontconfig and fonts, required worker shared
+libx264 and AAC, FFprobe, platform fonts (Linux Fontconfig or Windows Segoe UI/Arial), required worker shared
 libraries, and a compatible browser. Moving to another host is not guaranteed
 by these checks: validate its codec build, linker ABI, exact fonts and actual
 preview/export behavior separately.
+
+## Windows x64 source build (PowerShell)
+
+Use a local, user-owned NTFS project/output directory (hard-link publication is
+required), Rust 1.91.1 MSVC plus Visual Studio C++ build tools, Node 22+,
+local Segoe UI or Arial, FFmpeg/FFprobe with H.264/AAC on PATH. For the native
+window also install WebView2. No installer, codec, fonts, Node or WebView runtime
+are supplied. Do not use this preview on a shared writable directory: Windows
+files inherit host ACLs, not Unix 0700 permissions.
+
+```powershell
+cargo +1.91.1 build --release --locked --manifest-path studio/worker/Cargo.toml
+npm --prefix studio/editor ci
+npm --prefix studio/editor run build
+New-Item -ItemType Directory -Force .tmp | Out-Null
+node studio/packaging/prepare.mjs --worker studio/worker/target/release/versemotion-worker.exe --out '.tmp/Studio preview'
+node '.tmp/Studio preview/launch.mjs' --check
+node '.tmp/Studio preview/launch.mjs' --project 'C:\My project\first.versemotion.json' --output-dir 'C:\My exports'
+```
+
+Use the actual release worker path if `CARGO_TARGET_DIR` is set. A successful
+`--check` verifies the PE x64 header, manifests and host tools; it is not a
+DLL loader or native-window test. Run the [desktop transport smoke](../desktop/README.md)
+with a synthetic fixture for real worker execution. File contents are flushed
+before same-directory rename; Node cannot fsync directories on Windows, so
+power-loss durability is not claimed. No release or codec redistribution is approved.
 
 ## Native desktop feasibility on the current VM (2026-12-30)
 
@@ -69,7 +95,7 @@ libraries, but compiler prerequisites are not installed (`pkg-config
 --modversion` for `webkit2gtk-4.1`, `javascriptcoregtk-4.1`, `gtk+-3.0`,
 `glib-2.0`, `librsvg-2.0`, `libsoup-3.0` and
 `ayatana-appindicator3-0.1` failed). A native window display was also absent.
-Do not claim a real Tauri build or installer on this machine. A dedicated
+This earlier dependency probe did not build an installer; the later [source shell receipt](../../ROADMAP.md) supersedes the build feasibility estimate. A dedicated
 disposable GUI-enabled build host with reviewed development packages and Tauri
 lockfile is the next native packaging step. Test file picker, playback, focus,
 native preview, offline install/update and rollback there; native integration
@@ -90,7 +116,7 @@ distribution. No license compliance claim is made for third-party binaries.
 node --test studio/packaging/packaging.test.mjs
 ```
 
-These tests use a temporary synthetic package and an existing host ELF.
+These tests use a temporary synthetic package and a small existing host executable, plus a synthetic PE header to reject wrong architectures, DLLs and malformed images.
 They verify no-clobber staging, symlink and traversal refusal, allowlisted
 payloads, notices, actual dependency probes, integrity check and tamper
 rejection. They are not a real editor launch. For the full local proof, stage
