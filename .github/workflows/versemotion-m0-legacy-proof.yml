@@ -1,0 +1,42 @@
+name: VerseMotion M0 legacy-only marker proof
+on:
+  push:
+    branches: ['bench/versemotion-m0-legacy-proof']
+permissions:
+  contents: read
+concurrency:
+  group: versemotion-m0-legacy-proof
+  cancel-in-progress: true
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.12.0'
+      - name: Install pinned app dependencies and CPU media tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core python3-numpy python3-pil
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/remotion browser ensure
+      - name: Render only legacy marker and no-flash controls at 1080p
+        timeout-minutes: 12
+        run: |
+          mkdir -p .tmp
+          /usr/bin/python3 tools/benchmark/legacy_sync_proof.py --out .tmp/legacy-proof --font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+      - name: Upload bounded synthetic evidence (no videos)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: versemotion-legacy-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .tmp/legacy-proof/*.json
+            .tmp/legacy-proof/*.jpg
+          if-no-files-found: warn
+          retention-days: 3
