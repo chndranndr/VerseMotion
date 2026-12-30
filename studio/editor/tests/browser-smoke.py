@@ -24,7 +24,8 @@ def main():
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=args.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-            page=browser.new_page(viewport={"width":1350,"height":850});errors=[];external=[]
+            context=browser.new_context(viewport={"width":1350,"height":850})
+            page=context.new_page();errors=[];external=[]
             page.on("pageerror",lambda error:errors.append(str(error)))
             page.on("request",lambda req:external.append(req.url) if not req.url.startswith(("http://127.0.0.1:", "blob:", "data:")) else None)
             page.goto("http://127.0.0.1:"+str(server.server_port))
@@ -33,6 +34,42 @@ def main():
             expect(page.get_by_role("dialog")).to_contain_text("needs the local VerseMotion worker")
             page.keyboard.press("Escape")
             assert page.locator(".surface").bounding_box()["height"]>200
+            # Transport moves independently of selected rows. Edits invalidate the
+            # sheet and save status; undo restores the exact saved document.
+            sheet=page.locator(".cues button").nth(1)
+            selected=page.locator(".cues button.selected strong")
+            sheet.click()
+            expect(selected).to_have_text("Second cue")
+            expect(page.get_by_label("Current timecode")).to_have_text("00:01:15")
+            page.get_by_label("Next frame",exact=True).click()
+            expect(page.get_by_label("Current timecode")).to_have_text("00:01:16")
+            expect(selected).to_have_text("Second cue")
+            expect(page.locator(".saveState")).to_have_text("Local")
+            caption=page.get_by_label("Caption text",exact=True)
+            caption.fill("Updated caption");caption.press("Enter")
+            expect(selected).to_have_text("Updated caption")
+            expect(page.locator(".saveState")).to_have_text("Edited")
+            page.get_by_role("button",name="Undo",exact=True).click()
+            expect(selected).to_have_text("Second cue")
+            expect(page.locator(".saveState")).to_have_text("Local")
+            page.get_by_role("button",name="Redo",exact=True).click()
+            expect(selected).to_have_text("Updated caption")
+            expect(page.locator(".saveState")).to_have_text("Edited")
+            page.wait_for_function("localStorage.getItem('versemotion.studio.recovery.v1')?.includes('Updated caption')")
+            recovered=page.context.new_page()
+            recovered.goto(page.url)
+            recovered.get_by_role("button",name="Recover copy").click()
+            expect(recovered.locator(".cues strong").nth(1)).to_have_text("Updated caption")
+            expect(recovered.locator(".saveState")).to_have_text("Edited")
+            with recovered.expect_download() as saved:
+                recovered.get_by_role("button",name="Save project").click()
+            saved_doc=json.loads(pathlib.Path(saved.value.path()).read_text())
+            assert saved_doc["scenes"][0]["layers"][2]["cues"][1]["text"]=="Updated caption"
+            expect(recovered.locator(".saveState")).to_have_text("Local")
+            assert recovered.evaluate("localStorage.getItem('versemotion.studio.recovery.v1')") is None
+            recovered.close()
+            page.get_by_role("button",name="Undo",exact=True).click()
+            expect(selected).to_have_text("Second cue")
             page.get_by_role("button",name="Cue 2: Second cue").click()
             expect(page.get_by_label("Current timecode")).to_have_text("00:01:15")
             field=page.get_by_role("spinbutton",name="Start",exact=True)

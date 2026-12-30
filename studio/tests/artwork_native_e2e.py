@@ -38,7 +38,6 @@ def rgb(data):
     with Image.open(io.BytesIO(data)) as im:
         return im.convert('RGB')
 def frame_pixels(project_data):
-    # fixed reference samples at 10%,30% and 80%,30% of the canvas
     im=rgb(project_data)
     return [im.getpixel((int(im.width*x),int(im.height*.3))) for x in (.1,.8)]
 def distance(a,b):

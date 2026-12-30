@@ -10,7 +10,6 @@ from m1_blackbox import WORKER, make_inputs, png, save, run, fingerprint
 def exercise(directory):
     root=directory/"project"; output=directory/"outputs"; output.mkdir(); doc=make_inputs(root)
     project=root/"fixture.json"; doc["canvas"]={"fps":30,"width":1280,"height":720}
-    # The first cut example includes a video and an independent synthetic click track.
     img=next(asset for asset in doc["assets"] if asset["kind"]=="image")
     scene=doc["scenes"][0]; scene["layers"]=[{"id":"wall","type":"image","assetId":img["id"],"fit":"cover"},
         {"id":"wave","type":"waveform","color":"#FFFFFF","opacity":1,"y":360}]
@@ -46,7 +45,6 @@ def exercise(directory):
         os.utime(root/img["path"],ns=(old.st_atime_ns,old.st_mtime_ns))
         res,p=req(4,36,1);assert res["ok"] and res["staticCacheHits"]==0 and res["audioCacheHit"]
         assert golden(36,4)==fingerprint(p)!=before
-        # Edit the request document alone; the static and audio hashes still hit.
         scene["layers"][1]["color"]="#80A0E0"; save(project,doc); res,p=req(5,36,2)
         assert res["ok"] and res["staticCacheHits"]==1 and res["audioCacheHit"] and golden(36,5)==fingerprint(p)
         # Preserve length+mtime while mutating audio; force a different content hash.

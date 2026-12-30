@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import firstCut from "../../../docs/examples/first-cut.versemotion.json";
 import {
   history,
@@ -14,7 +14,7 @@ import {
   cueVisibleAt,
   cueFirstFrame,
 } from "./model";
-import type { Project, Selection } from "./model";
+import type { Layer, Project, Scene, Selection } from "./model";
 import { getBridge, saveNotice } from "./bridge";
 import type { DocumentHandle, JobStatus, RecoveryStatus } from "./bridge";
 import { IconButton, Glyph, Field, Modal } from "./controls";
@@ -83,6 +83,39 @@ function download(name: string, json: Project) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(u), 3000);
 }
+// Unlike the timeline, the cue sheet follows selection, not the playhead.
+const CueSheet = memo(function CueSheet({ p, scene, lyrics, sel, choose }: {
+  p: Project; scene: Scene; lyrics: Layer; sel: Selection; choose: (s: Selection) => void;
+}) {
+  return (
+    <ol className="cues">
+      {lyrics.cues?.map((c, i) => (
+        <li key={c.id}>
+          <button
+            className={
+              sel.cueId === c.id && sel.layerId === lyrics.id
+                ? "selected"
+                : ""
+            }
+            onClick={() =>
+              choose({
+                sceneId: scene.id,
+                layerId: lyrics.id,
+                cueId: c.id,
+              })
+            }
+          >
+            <small>{String(i + 1).padStart(2, "0")}</small>
+            <div>
+              <strong>{c.text}</strong>
+              <time>{clock(cueFirstFrame(p, scene, c), p.canvas.fps)}</time>
+            </div>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+});
 export default function App() {
   const bridge = useMemo(getBridge, []),
     [h, setH] = useState(() => history(sample())),
@@ -92,7 +125,7 @@ export default function App() {
   const [doc, setDoc] = useState(() => localDoc(p)),
     native = !!bridge && !doc.documentId.startsWith("browser:");
   const [saved, setSaved] = useState(() => JSON.stringify(p)),
-    dirty = JSON.stringify(p) !== saved,
+    dirty = useMemo(() => JSON.stringify(p) !== saved, [p, saved]),
     [recovery, setRecovery] = useState<Project | null>(cached);
   const [tab, setTab] = useState<Tab>("Lyrics"),
     [sel, setSel] = useState<Selection>(() => firstSelection(p)),
@@ -214,11 +247,11 @@ export default function App() {
     },
     [total, fps, audioUrl],
   );
-  const choose = (s: Selection) => {
+  const choose = useCallback((s: Selection) => {
     setSel(s);
     const { scene, cue } = resolve(p, s);
     if (scene && cue) seek(cueFirstFrame(p, scene, cue));
-  };
+  }, [p, seek]);
   function releaseUrls() {
     urls.current.forEach((u) => URL.revokeObjectURL(u));
     urls.current = [];
@@ -304,8 +337,6 @@ export default function App() {
     setOpening(true);
     setPlaying(false);
     try {
-      // A just-started native thumbnail/waveform may still hold the prior
-      // document. Only retry this explicit non-mutating busy refusal.
       const d = await serial(async () => {
         const end = performance.now() + 7000;
         for (;;) {
@@ -1030,32 +1061,9 @@ export default function App() {
             </div>
             {tab === "Lyrics" && (
               <>
-                <ol className="cues">
-                  {lyrics?.cues?.map((c, i) => (
-                    <li key={c.id}>
-                      <button
-                        className={
-                          sel.cueId === c.id && sel.layerId === lyrics.id
-                            ? "selected"
-                            : ""
-                        }
-                        onClick={() =>
-                          choose({
-                            sceneId: scene!.id,
-                            layerId: lyrics.id,
-                            cueId: c.id,
-                          })
-                        }
-                      >
-                        <small>{String(i + 1).padStart(2, "0")}</small>
-                        <div>
-                          <strong>{c.text}</strong>
-                          <time>{clock(cueFirstFrame(p, scene!, c), fps)}</time>
-                        </div>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
+                {scene && lyrics ? (
+                  <CueSheet p={p} scene={scene} lyrics={lyrics} sel={sel} choose={choose} />
+                ) : <ol className="cues" />}
                 <button
                   className="textAction"
                   disabled={busy || !native || !lyrics}

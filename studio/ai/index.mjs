@@ -155,7 +155,6 @@ export async function localDemoProvider(context, {signal} = {}) {
 
 /**
  * Execute one explicitly invoked provider against the same context visible in the review UI.
- * An external adapter remains a future integration; credentials and charges are not handled here.
  * Timeout or cancellation ignores late responses and signals the adapter. No automatic retry.
  */
 export async function requestProposal({
