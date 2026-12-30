@@ -1,65 +1,29 @@
-# VerseMotion
+# VerseMotion Studio
 
-VerseMotion is a local lyric video renderer built with Remotion. It turns your own video, image, audio, and `.lrc` lyric files into kinetic typography MP4s.
+VerseMotion 2.0 is a proposed local desktop editor for lyric videos and audio-reactive motion graphics. A creator should be able to import a track, time a line of text against the waveform, animate it, and export a video without opening a cloud account.
 
-It runs on your machine, so your media stays local.
+**Status — design and benchmarking.** The code in this checkout still runs the 1.x Remotion renderer. The desktop editor, native renderer, project format and AI tools below are designs for the rebuild. No 2.0 binary is available yet.
 
-## What You Can Make
+## Start here
 
-VerseMotion supports two workflows:
+- [Product requirements](docs/PRD.md) define the first complete editing workflow and release criteria.
+- [Roadmap](ROADMAP.md) starts with a comparison of renderers on the same footage.
+- [Renderer decision](docs/decisions/001-render-engine.md) explains why the fastest result so far needs a visual comparison.
+- [Performance report](docs/PERFORMANCE.md) records the measurements and the next experiment.
 
-- `Video + LRC`: add animated lyrics on top of a base video.
-- `Image + Audio + LRC`: create a lyric video from a still image and audio track.
+## Design reference
 
-You can adjust typography animation, visualizers, lyric font size, sync offset, aspect ratio, render quality, and image background styling before rendering.
+| Area | Documents |
+| --- | --- |
+| Creator experience | [Workspace and interactions](docs/UI_UX.md) · [Canvas and timeline](docs/VISUAL_EDITOR.md) |
+| Implementation | [System boundaries](docs/ARCHITECTURE.md) · [Technology choices](docs/TECH_STACK.md) |
+| Project files | [Format and validation](docs/PROJECT_SCHEMA.md) · [Example project](docs/examples/first-cut.versemotion.json) |
+| Media | [Rendering](docs/RENDER_ENGINE.md) · [Audio analysis](docs/AUDIO_ENGINE.md) |
+| Optional generation | [AI and image generation](docs/AI_INTEGRATION.md) |
+| Delivery | [Migration](docs/MIGRATION.md) · [Verification](docs/TESTING.md) · [Change log](CHANGELOG.md) |
 
-## Install
+## Run the reference app
 
-```powershell
-npm install
-```
+In a prepared development environment, run `npm run engine` from this directory. The local UI listens on port 4000 by default. For a fresh checkout, installation, platform caveats and checks are in [Testing](docs/TESTING.md). This starts the existing upload form. It cannot open the proposed 2.0 example.
 
-## Run
-
-```powershell
-npm run engine
-```
-
-If PowerShell blocks npm scripts, use:
-
-```powershell
-npm.cmd run engine
-```
-
-Then open:
-
-[http://localhost:4000](http://localhost:4000)
-
-## How To Use
-
-1. Choose `Video + LRC` or `Image + Audio + LRC`.
-2. Upload your source files.
-3. Pick lyric animation styles and audio visualizers.
-4. Set aspect ratio, resolution, FPS, quality, and output filename.
-5. Adjust overlay opacity, lyric font size, sync offset, and lyric gap hiding.
-6. If using image mode, tune image fit, darken, blur, zoom, and vignette.
-7. Optionally save or load a preset.
-8. Click `Preview frame` to check the look.
-9. Click `Render VerseMotion video` to export the final MP4.
-
-## LRC Format
-
-Use standard timestamped lyric lines:
-
-```text
-[00:12.34]Lyric text here
-[00:15.20]Next lyric line
-```
-
-Positive sync offset makes lyrics appear later. Negative sync offset makes lyrics appear earlier.
-
-## Notes
-
-Bring your own media. Do not commit copyrighted songs, videos, or generated renders unless you have the rights to share them.
-
-Generated files such as uploads, renders, previews, logs, and local presets are ignored by git.
+Use media you have permission to process. See [LICENSE](LICENSE) for repository terms.

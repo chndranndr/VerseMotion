@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "title": "First cut",
+  "canvas": { "width": 1920, "height": 1080, "fps": 30 },
+  "durationUs": 3000000,
+  "assets": [
+    { "id": "cover", "kind": "image", "path": "media/cover.png" },
+    { "id": "track", "kind": "audio", "path": "media/track.wav" }
+  ],
+  "audioAssetId": "track",
+  "lyricOffsetUs": 0,
+  "scenes": [
+    {
+      "id": "opening",
+      "startUs": 0,
+      "endUs": 3000000,
+      "layers": [
+        { "id": "background", "type": "image", "assetId": "cover", "fit": "cover" },
+        {
+          "id": "pulse",
+          "type": "bass-pulse",
+          "color": "#F4D48A",
+          "opacity": 0.2,
+          "binding": { "source": "bass", "property": "scale", "gain": 0.22 }
+        },
+        {
+          "id": "captions",
+          "type": "lyrics",
+          "x": 960,
+          "y": 540,
+          "fontFamily": "DejaVu Sans",
+          "fontSize": 92,
+          "color": "#FFFFFF",
+          "opacity": 1,
+          "keyframes": [
+            { "property": "opacity", "timeUs": 0, "value": 0 },
+            { "property": "opacity", "timeUs": 200000, "value": 1 }
+          ],
+          "cues": [
+            { "id": "a", "startUs": 0, "endUs": 1500000, "text": "First frame" },
+            { "id": "b", "startUs": 1500000, "endUs": 3000000, "text": "Second cue" }
+          ]
+        }
+      ]
+    }
+  ]
+}
