@@ -644,7 +644,10 @@ export default function App() {
       )
         return;
       const cmd = e.metaKey || e.ctrlKey;
-      if (cmd && e.key.toLowerCase() === "z") {
+      if (bridge && cmd && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        if (!e.repeat) guard(() => void openNative());
+      } else if (cmd && e.key.toLowerCase() === "z") {
         e.preventDefault();
         setH(e.shiftKey ? redo : undo);
       } else if (e.key === " " && !t?.closest("button")) {
@@ -657,7 +660,7 @@ export default function App() {
     };
     window.addEventListener("keydown", cb);
     return () => window.removeEventListener("keydown", cb);
-  }, [dialog, locked, frame, seek, toggle]);
+  }, [dialog, locked, frame, seek, toggle, bridge, guard, openNative]);
   const relink = async (id: string) => {
     if (!native || !bridge) {
       assetId.current = id;

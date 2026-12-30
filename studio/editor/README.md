@@ -14,7 +14,7 @@ npm run build
 npm run dev
 ```
 
-The production build lives in `dist/`. To render offline, start the loopback bridge as described in its README, visit its printed URL, and choose **Open project**. That opens the document you authorized when starting the host. The **Open project** chooser can subsequently list eligible saved projects in the startup folder and standard documents in direct child project folders. The editor never chooses an arbitrary server-side file or output path. The example fixture in `docs/examples` has placeholder asset references: generate actual synthetic media with the worker test fixture before verifying render output.
+The production build lives in `dist/`. To render offline, start the loopback bridge as described in its README, visit its printed URL, and choose **Open project** or press Ctrl/Cmd+O. That opens the document you authorized when starting the host. The **Open project** chooser can subsequently list eligible saved projects in the startup folder and standard documents in direct child project folders. The editor never chooses an arbitrary server-side file or output path. The example fixture in `docs/examples` has placeholder asset references: generate actual synthetic media with the worker test fixture before verifying render output.
 
 ## Create a project
 

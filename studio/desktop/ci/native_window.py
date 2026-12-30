@@ -61,6 +61,7 @@ def main():
                         '--shell',str(SHELL),'--project',str(APP/'ui.versemotion.json'),
                         '--output-dir',str(APP/'exports')], cwd=ROOT, start_new_session=True)
         deadline = time.monotonic() + 45
+        next_open = 0
         while time.monotonic() < deadline:
             if app.poll() is not None:
                 raise RuntimeError('native supervisor exited before image proof')
@@ -91,6 +92,12 @@ def main():
                         raise RuntimeError('native supervisor did not close normally')
                     report['normalClose'] = True
                     return
+                # The editor starts on its sample. Exercise the same guarded Open
+                # action as the toolbar, retrying if WebKit was still starting.
+                if time.monotonic() >= next_open and 'cobalt' not in words:
+                    run(['xdotool', 'windowactivate', '--sync', wid])
+                    run(['xdotool', 'key', '--clearmodifiers', 'ctrl+o'])
+                    next_open = time.monotonic() + 5
             time.sleep(.6)
         raise RuntimeError('no window containing the opened fixture and editor controls within timeout')
     finally:
