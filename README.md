@@ -7,6 +7,7 @@ VerseMotion 2.0 is a proposed local desktop editor for lyric videos and audio-re
 ## Start here
 
 - [Product requirements](docs/PRD.md) define the first complete editing workflow and release criteria.
+- [Implementation guide](docs/IMPLEMENTATION.md) walks through the first benchmark and the changes needed for each milestone.
 - [Roadmap](ROADMAP.md) starts with a comparison of renderers on the same footage.
 - [Renderer decision](docs/decisions/001-render-engine.md) explains why the fastest result so far needs a visual comparison.
 - [Performance report](docs/PERFORMANCE.md) records the measurements and the next experiment.

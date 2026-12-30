@@ -2,6 +2,8 @@
 
 The first milestone is an engineering experiment. A faster export only counts if it preserves the effects the creator chose. The [PRD](docs/PRD.md) defines the release scope.
 
+Follow the [implementation guide](docs/IMPLEMENTATION.md) for runnable fixture commands, suggested module boundaries and checks for each milestone.
+
 ## M0 · Compare renderers — next
 
 - [ ] Generate one repeatable 30-second input and fixed lyric cues. Record the font, input hashes and exact settings.
