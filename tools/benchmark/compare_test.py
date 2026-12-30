@@ -44,7 +44,6 @@ class CompareTest(unittest.TestCase):
                 self.assertGreater(m["caption-center"]["rgbMae"],m["full-frame"]["rgbMae"]*3)
             with self.assertRaises(FileExistsError):
                 check("identity",video,video)
-            # Refuse a different manifest input even if a result could still be decoded.
             doc["sha256"]["video"]="0"*64
             manifest.write_text(json.dumps(doc))
             with self.assertRaisesRegex(ValueError,"hash mismatch"):
