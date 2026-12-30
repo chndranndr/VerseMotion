@@ -26,7 +26,11 @@ const digest = data => createHash('sha256').update(data).digest('hex');
 class Failure extends Error { constructor(status, message) { super(message); this.status = status; } }
 function requireThat(ok, msg, status=400) { if (!ok) throw new Failure(status,msg); }
 function finiteIndex(n) { return Number.isSafeInteger(n) && n >= 0; }
-function within(dir,p) { const rel=path.relative(dir,p); return rel!=='' && rel!=='..' && !rel.startsWith('..'+path.sep) && !path.isAbsolute(rel); }
+// Rust canonical paths can be verbatim Win32 paths while Node returns DOS paths.
+export function within(dir,p,api=path) {
+  const rel=api.relative(api.toNamespacedPath(dir),api.toNamespacedPath(p));
+  return rel!=='' && rel!=='..' && !rel.startsWith('..'+api.sep) && !api.isAbsolute(rel);
+}
 const mime = {
   '.html':'text/html; charset=UTF-8','.js':'text/javascript; charset=UTF-8','.css':'text/css; charset=UTF-8',
   '.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2',
