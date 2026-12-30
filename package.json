@@ -34,7 +34,12 @@
     "test:parser": "node scripts/check-lrc-parser.mjs",
     "smoke:render": "node scripts/smoke-render.mjs",
     "smoke:image-render": "node scripts/smoke-image-render.mjs",
-    "clean": "node scripts/clean-generated.mjs"
+    "clean": "node scripts/clean-generated.mjs",
+    "format:check": "prettier --check src",
+    "check": "npm run lint && npm run test:parser",
+    "test": "node --test \"tools/benchmark/*.test.mjs\"",
+    "eval": "python3 tools/benchmark/compare_test.py",
+    "doctor": "node scripts/check-workflow.mjs && node tools/benchmark/preflight.mjs"
   },
   "sideEffects": [
     "*.css"

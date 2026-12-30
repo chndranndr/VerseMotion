@@ -1,0 +1,8 @@
+[package]
+name = "versemotion-audio"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Bounded offline audio features on the VerseMotion project clock"
+
+[dependencies]

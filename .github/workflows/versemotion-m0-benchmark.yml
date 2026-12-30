@@ -1,0 +1,178 @@
+name: VerseMotion M0 benchmark
+
+# Deliberately no PR, main, schedule or arbitrary input trigger. This branch is
+# opt-in, and one Ubuntu host runs every trial sequentially (no matrix).
+on:
+  push:
+    branches: ['bench/versemotion-m0']
+permissions:
+  contents: read
+concurrency:
+  group: versemotion-m0-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      CI: 'true'
+      M0_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+      M0_RUST: 1.91.1
+      M0_DIR: .tmp/ci-m0
+      M0_VARIANTS: remotion:simple,ass:simple,native:simple,remotion:full,native:full,remotion:legacy-on,remotion:legacy-off
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.12.0'
+      - name: Prepare one CPU-only worker
+        run: |
+          set -euxo pipefail
+          mkdir -p "$M0_DIR" m0-evidence
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fontconfig libfontconfig1-dev libfreetype6-dev pkg-config g++ python3-numpy python3-pil
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/remotion browser ensure
+          node tools/benchmark/preflight.mjs --backend remotion --font "$M0_FONT" | tee m0-evidence/preflight-remotion.json
+          node tools/benchmark/preflight.mjs --backend ass --font "$M0_FONT" | tee m0-evidence/preflight-ass.json
+          npm run lint
+          npm run test:parser
+          node --test tools/benchmark/*.test.mjs
+          /usr/bin/python3 tools/benchmark/compare_test.py
+      - name: Build and test locked native release outside timings
+        id: native
+        continue-on-error: true # Still collect reference/ASS evidence if Skia fails.
+        timeout-minutes: 35
+        run: |
+          set -euxo pipefail
+          rustup toolchain install "$M0_RUST" --profile minimal
+          rustup override set "$M0_RUST"
+          rustc -Vv
+          cargo build --release --locked --manifest-path experiments/native-render/Cargo.toml
+          cargo test --release --locked --manifest-path experiments/native-render/Cargo.toml
+          node tools/benchmark/preflight.mjs --backend native --font "$M0_FONT" | tee m0-evidence/preflight-native.json
+      - name: Generate synthetic fixtures once; no personal media
+        run: |
+          set -euxo pipefail
+          node tools/benchmark/fixture.mjs --dir "$M0_DIR/noise" --kind noise --font "$M0_FONT"
+          node tools/benchmark/fixture.mjs --dir "$M0_DIR/sync" --kind sync --width 320 --height 180 --seconds 3 --font "$M0_FONT"
+          node tools/benchmark/fixture.mjs --dir "$M0_DIR/bass" --kind bass --width 320 --height 180 --seconds 3 --font "$M0_FONT"
+      - name: Short marker and dynamic-bass proofs; keep failures explicit
+        id: proofs
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          NATIVE_BUILD: ${{ steps.native.outcome }}
+        run: |
+          set -uo pipefail
+          variants="$M0_VARIANTS"; full='remotion:full,native:full'
+          if [ "$NATIVE_BUILD" != success ]; then
+            variants='remotion:simple,ass:simple,remotion:full,remotion:legacy-on,remotion:legacy-off'; full='remotion:full'
+          fi
+          rc=0
+          node tools/benchmark/run.mjs --fixture "$M0_DIR/sync/fixture.json" --out "$M0_DIR/proof-sync" --variants "$variants" --warm 0 --timeout 180 || rc=1
+          node tools/benchmark/run.mjs --fixture "$M0_DIR/bass/fixture.json" --out "$M0_DIR/proof-bass" --variants "$full" --warm 0 --timeout 180 || rc=1
+          exit "$rc"
+      - name: Sequential 1080p 900-frame trials with fixed inputs
+        id: measured
+        continue-on-error: true
+        timeout-minutes: 150 # Leaves time to save partial evidence before the job deadline.
+        run: |
+          set -euo pipefail
+          variants=$(node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          const root=process.env.M0_DIR, get=d=>JSON.parse(fs.readFileSync(root+'/'+d+'/report.json','utf8')).summary;
+          const sync=get('proof-sync'), bass=get('proof-bass');
+          const names=process.env.M0_VARIANTS.split(',').filter(k=>sync[k]?.status==='verified' && (!k.endsWith(':full') || bass[k]?.status==='verified'));
+          if (!names.length) throw Error('No verified smoke profiles. Skipping expensive trial.');
+          console.log(names.join(','));
+          JS
+          )
+          node tools/benchmark/run.mjs --fixture "$M0_DIR/noise/fixture.json" --out "$M0_DIR/measured" --variants "$variants" --warm 3 --timeout 2400 --cache-note 'First trial per configuration after setup, smoke tests and tiny sync/bass proofs. Each trial starts a new process; OS cache is not flushed. Same hosted CPU, rotated order, one job at a time.'
+      - name: Compare true decoded frames from matching profiles
+        if: ${{ !cancelled() && steps.measured.outcome != 'skipped' }}
+        id: visual
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 - <<'PY'
+          import json, os, pathlib, subprocess, sys
+          root=pathlib.Path(os.environ['M0_DIR']); failures=[]
+          for run_name,fixture,names in [('measured','noise',[('simple','ass'),('simple','native'),('full','native')]),('proof-bass','bass',[('full','native')])]:
+              run=root/run_name
+              if not (run/'report.json').is_file(): failures.append(run_name+': no report'); continue
+              data=json.loads((run/'report.json').read_text())
+              outputs={r['variant']:run/r['output'] for r in data['trials'] if r['round']==0 and r['status']=='verified'}
+              for profile,backend in names:
+                  ref,other=outputs.get('remotion:'+profile),outputs.get(backend+':'+profile)
+                  label=run_name+'-'+profile+'-'+backend
+                  if not ref or not other: failures.append(label+': missing verified output'); continue
+                  proc=subprocess.run([sys.executable,'tools/benchmark/compare.py','--fixture',str(root/fixture/'fixture.json'),'--profile',profile,'--reference',str(ref),'--candidate',str(other),'--out','m0-evidence/'+label])
+                  if proc.returncode: failures.append(label+': comparison error')
+          if failures: raise SystemExit('; '.join(failures))
+          PY
+      - name: Retain raw rows and print measurements, never infer visual parity
+        if: always()
+        env:
+          NATIVE_BUILD: ${{ steps.native.outcome }}
+        run: |
+          set -eu
+          mkdir -p m0-evidence
+          /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          import os, shutil, json
+          root=Path(os.environ['M0_DIR']); out=Path('m0-evidence')
+          # Only the fixed, synthetic inputs have been used. Do not upload source
+          # media, renders, workspace files or process logs (may include paths).
+          for name in ['fixture.json','source-probe.json','report.json','result.json']:
+              for src in root.rglob(name):
+                  dst=out/'records'/src.relative_to(root); dst.parent.mkdir(parents=True,exist_ok=True); shutil.copyfile(src,dst)
+          lines=['### VerseMotion M0 – synthetic CPU benchmark', 'Native build: '+os.environ['NATIVE_BUILD'], '', '| Set | Profile | Verified/planned | Warm median (s) |','|---|---|---:|---:|']
+          for stage in ['proof-sync','proof-bass','measured']:
+              f=root/stage/'report.json'
+              if not f.exists(): lines.append('| '+stage+' | no report | 0 | — |');continue
+              data=json.loads(f.read_text());print(stage,'fixture:', data['fixture']['sha256']['video'])
+              for variant,entry in data['summary'].items():
+                  med=entry['warmMedianSeconds']; lines.append(f"| {stage} | {variant} | {entry['verifiedRuns']}/{entry['expectedRuns']} | {med:.3f} |" if med is not None else f"| {stage} | {variant} | {entry['verifiedRuns']}/{entry['expectedRuns']} | — |")
+              for r in data['trials']:
+                  sync=r.get('avSync',{}); drift=sync.get('worstAbsoluteAVOffsetSeconds'); frames=r.get('probe',{}).get('video',{}).get('frames')
+                  print('Trial',r['trial'],r['status'],'wall_s',r.get('wallSeconds'),'peak_tree_RSS_KiB',r.get('peakTreeRssKiB'),'frames',frames,'max_AV_drift_ms',None if drift is None else round(1000*drift,3),'reason',r.get('error','—'))
+          lines.extend(['','Decoded-frame metrics below are descriptive, not visual pass/fail:'])
+          for f in sorted(out.glob('*/comparison.json')):
+              rows=json.loads(f.read_text())['frames']; keys=['full-frame','caption-center','pulse-top-edge','waveform-band']
+              if not rows: continue
+              def worst(key): return max(row['referenceVsCandidate'][key]['rgbMae'] for row in rows)
+              brief=', '.join(f'{key} {worst(key):.2f}' for key in keys)
+              lines.append(f'- {f.parent.name}, {len(rows)} sampled frames: max RGB MAE (0–255): {brief}.')
+          lines.extend(['','Timings apply only to this runner and tested scene. Inspect visual evidence and sync before any renderer decision.'])
+          summary='\n'.join(lines)+'\n'; print(summary); Path(os.environ['GITHUB_STEP_SUMMARY']).open('a').write(summary)
+          PY
+      - name: Upload bounded evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: versemotion-m0-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            m0-evidence/**/*.json
+            m0-evidence/**/frames.jpg
+            m0-evidence/**/captions.jpg
+          if-no-files-found: warn
+          retention-days: 3
+      - name: Require complete engineering evidence (not an automatic parity decision)
+        if: always()
+        env:
+          NATIVE_BUILD: ${{ steps.native.outcome }}
+          PROOFS: ${{ steps.proofs.outcome }}
+          MEASURED: ${{ steps.measured.outcome }}
+          VISUAL: ${{ steps.visual.outcome }}
+        run: |
+          set -euo pipefail
+          test "$NATIVE_BUILD/$PROOFS/$MEASURED/$VISUAL" = success/success/success/success
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          const r=JSON.parse(fs.readFileSync(process.env.M0_DIR+'/measured/report.json'));
+          if (!process.env.M0_VARIANTS.split(',').every(v=>r.summary[v]?.fullTrialCountMet)) throw Error('Missing one or more cold + 3 warm measurements');
+          JS
