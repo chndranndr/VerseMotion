@@ -1,0 +1,12 @@
+[package]
+name = "versemotion-native-m0"
+version = "0.1.0"
+edition = "2021"
+publish = false
+rust-version = "1.88"
+description = "CPU-only M0 benchmark worker; not a Studio project renderer"
+
+[dependencies]
+skia-safe = "=0.90.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

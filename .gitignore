@@ -41,3 +41,6 @@ public/*.aac
 
 # User-created local presets
 presets/local-*.json
+
+# Local benchmark Python bytecode
+__pycache__/
