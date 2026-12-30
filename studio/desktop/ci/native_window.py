@@ -72,7 +72,15 @@ def main():
                 run(['import','-silent','-window',wid,str(pending)])
                 if pending.stat().st_size > 4*1024*1024:
                     raise RuntimeError('unexpectedly large capture')
-                text = run(['tesseract',str(pending),'stdout','-l','eng','--psm','11'])
+                # Small light text on dark chrome needs more pixels for sparse OCR.
+                # Keep the original capture as evidence, process only a scratch copy.
+                enlarged = APP / 'ocr.png'
+                run(['convert', str(pending), '-colorspace', 'Gray', '-negate',
+                     '-resize', '250%', '-contrast-stretch', '1%x1%', str(enlarged)])
+                text = run(['tesseract', str(enlarged), 'stdout', '-l', 'eng', '--psm', '11'])
+                words = set(re.findall(r'[a-z0-9]+', text.lower()))
+                report['recognizedLabels'] = sorted(words & {
+                    'cobalt', 'finch', 'export', 'timeline', 'lyrics', 'media', 'first', 'cut'})
                 # Fixed title differs from default browser/project fallback, therefore a
                 # chrome-only, blank, error, or sample view is not an acceptance pass.
                 if opened_editor(text):

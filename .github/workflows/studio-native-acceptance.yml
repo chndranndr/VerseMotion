@@ -73,6 +73,7 @@ jobs:
         env:
           GDK_BACKEND: x11
           LIBGL_ALWAYS_SOFTWARE: '1'
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
         run: |
           python3 -B studio/desktop/ci/window_test.py
           xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' dbus-run-session -- python3 studio/desktop/ci/native_window.py

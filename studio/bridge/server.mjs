@@ -100,7 +100,8 @@ export async function startBridge(options) {
   const ai=createAIProvider({config:options.openAI,state:()=>({documentId,baseHash:storedHash}),
     assertDisk:async()=>{try{await ensureSavedUnchanged();}catch{throw new Failure(409,'Saved project changed; review again after reopening.');}},
     validate:async b=>{let temp;try{temp=await snapshot(b);await inspect(temp);}catch{throw new Failure(422,'Local worker rejected the project snapshot.');}finally{await cleanup(temp);}}});
-  const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'versemotion-bridge-'));
+  // Windows TEMP can use an 8.3 alias. PreviewSession checks canonical paths.
+  const scratch=await fs.mkdtemp(path.join(await directory(os.tmpdir()),'versemotion-bridge-'));
   const cache=path.join(scratch,'cache');await fs.mkdir(cache);
   const token=ID(),capabilities=new Map(),jobs=new Map();let documentId=ID();
   const projects=catalog(authorizedRoot,projectPath,token);

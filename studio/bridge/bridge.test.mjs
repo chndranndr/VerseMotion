@@ -87,7 +87,8 @@ test('loopback authorization, origin isolation, static separation and Range stre
 });
 test('validated snapshot preview, import/relink, atomic save and conflict; no original writes on error',async t=>{
  const {project,rpc,snap,bridge,dir}=await fixture(t);
- const frame=(await rpc('frame',{...snap,frame:45,requestId:17})).data;
+ const {status,data:frame}=await rpc('frame',{...snap,frame:45,requestId:17});
+ assert.equal(status,200,frame.error);
  assert.deepEqual({revision:frame.revision,frame:frame.frame,requestId:frame.requestId},{revision:7,frame:45,requestId:17});
  assert.equal(frame.previewMode,'one-shot');
  assert.equal(await (await fetch(bridge.origin+frame.imageUrl)).text(),'real-frame-fixture');
@@ -331,4 +332,18 @@ test('authenticated external review is one-use, fresh and non-mutating; actual H
  assert.equal(calls,1);
  assert.equal((await confirm(second.data,next)).status,409);
  assert.equal(calls,1);assert.deepEqual(await fs.readFile(project),bytes);
+});
+
+test('preview resolves an aliased system temp directory',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'vm-temp-'));
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const alias=path.join(root,'alias');
+ const target=path.join(root,'temp');
+ await fs.mkdir(target);
+ await fs.symlink(target,alias,'junction');
+ t.mock.method(os,'tmpdir',()=>alias);
+ const {rpc,snap,bridge}=await fixture(t);
+ const {status,data}=await rpc('frame',{...snap,frame:45,requestId:1});
+ assert.equal(status,200,data.error);
+ assert.equal((await fetch(bridge.origin+data.imageUrl)).status,200);
 });
