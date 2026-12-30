@@ -1,0 +1,89 @@
+name: Studio native host acceptance
+# An explicit push to this verification branch only. Ordinary topic branches,
+# PRs and main do not schedule builds. No installer, release or cloud AI call.
+on:
+  push:
+    branches: [bench/studio-desktop-validation]
+permissions:
+  contents: read
+concurrency:
+  group: studio-native-acceptance
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Native / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.12.0'
+      - name: Linux system prerequisites (disposable runner)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libfontconfig1-dev libfreetype6-dev fonts-dejavu-core fontconfig ffmpeg dbus-x11 xvfb xauth xdotool openbox wmctrl imagemagick tesseract-ocr tesseract-ocr-eng
+      - name: Windows x64 FFmpeg and FFprobe (host tools, never staged)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Immutable archive checksum from Microsoft's winget-pkgs Gyan.FFmpeg 8.0.1 manifest.
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg-host.zip'
+          Invoke-WebRequest -Uri 'https://github.com/GyanD/codexffmpeg/releases/download/8.0.1/ffmpeg-8.0.1-full_build.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '467CDE100A47ED4B03A897988AEB4A296890C1E2B2D2864204657D002BC5FB90') { throw 'FFmpeg archive checksum mismatch' }
+          $dest = Join-Path $env:RUNNER_TEMP 'ffmpeg-host'
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest
+          (Join-Path $dest 'ffmpeg-8.0.1-full_build/bin') | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Lock toolchains and build editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.91.1 --profile minimal
+          rustc +1.91.1 -Vv
+          npm --prefix studio/editor ci --no-audit --no-fund
+          npm --prefix studio/editor run build
+      - name: Build and test native worker and shell
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          set -euo pipefail
+          cargo +1.91.1 build --release --locked --manifest-path studio/worker/Cargo.toml
+          cargo +1.91.1 test --release --locked --manifest-path studio/worker/Cargo.toml
+          cargo +1.91.1 build --locked --manifest-path studio/desktop/Cargo.toml
+          cargo +1.91.1 test --locked --manifest-path studio/desktop/Cargo.toml
+          node --test studio/desktop/launch.test.mjs studio/desktop/ci/acceptance.test.mjs
+      - name: Package, verify private-pipe frame, export and decode controls
+        run: node studio/desktop/ci/acceptance.mjs
+        timeout-minutes: 6
+      - name: Observe a real WebKit window with the opened project
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        env:
+          GDK_BACKEND: x11
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          python3 -B studio/desktop/ci/window_test.py
+          xvfb-run -a -s '-screen 0 1600x1000x24 -nolisten tcp' dbus-run-session -- python3 studio/desktop/ci/native_window.py
+      - name: Save evidence (fixed allowlist; no binaries, media or logs)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: studio-native-${{ matrix.os }}
+          path: |
+            studio-ci-evidence/host.json
+            studio-ci-evidence/linux-window.png
+            studio-ci-evidence/linux-window.json
+          if-no-files-found: warn
+          retention-days: 7
