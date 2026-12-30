@@ -15,7 +15,7 @@ import {
   cueFirstFrame,
 } from "./model";
 import type { Project, Selection } from "./model";
-import { getBridge } from "./bridge";
+import { getBridge, saveNotice } from "./bridge";
 import type { DocumentHandle, JobStatus, RecoveryStatus } from "./bridge";
 import { IconButton, Glyph, Field, Modal } from "./controls";
 import CanvasEdit from "./CanvasEdit";
@@ -368,11 +368,12 @@ export default function App() {
       readProject(p);
       if (native && bridge) {
         const r = await serial(() => bridge.save(snap));
-        if (r.revision !== snap.revision)
-          throw Error("Save did not acknowledge this revision.");
+        const message = saveNotice(r, snap.revision);
         if (current.current.doc !== snap.documentId) return;
         ownDraft.current = undefined;
-        setNotice("Project saved.");
+        setNotice(message);
+        // The project was published, but a leftover draft may block later saves.
+        if (r.warning && canRecover) setEpoch((n) => n + 1);
       } else {
         download(
           p.title.replace(/[\\/:*?"<>|]/g, "-") + ".versemotion.json",

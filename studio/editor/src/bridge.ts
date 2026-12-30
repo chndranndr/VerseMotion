@@ -15,6 +15,17 @@ export interface NewProjectRequest {
   video?: File;
   lrc?: File;
 }
+interface SaveResult {
+  revision: number;
+  warning?: string;
+}
+
+export function saveNotice(result: SaveResult, revision: number) {
+  if (result.revision !== revision)
+    throw Error("Save did not acknowledge this revision.");
+  return result.warning || "Project saved.";
+}
+
 export interface Snapshot {
   documentId: string;
   project: Project;
@@ -124,7 +135,7 @@ export interface StudioBridge {
   open(): Promise<DocumentHandle | null>;
   newProject?(request: NewProjectRequest): Promise<DocumentHandle | null>;
   frame(request: RequestFrame): Promise<Preview>;
-  save(request: Snapshot): Promise<{ revision: number }>;
+  save(request: Snapshot): Promise<SaveResult>;
   relink(
     request: Snapshot & { assetId: string },
   ): Promise<DocumentHandle | null>;

@@ -371,3 +371,24 @@ test('relink, undo and redo stream and analyze the same approved track',async t=
  await fs.writeFile(path.join(path.dirname(project),'other.wav'),'not linked');
  assert.equal((await rpc('audio',{...request,assetPath:'other.wav'})).status,404);
 });
+
+test('save reports a published project and leftover recovery when cleanup fails', {
+ skip: process.platform==='win32' || process.getuid?.()===0,
+},async t=>{
+ const {project,rpc,snap}=await fixture(t);
+ const edit={...snap,project:{...snap.project,title:'Published edit'}};
+ assert.equal((await rpc('saveRecovery',edit)).status,200);
+ const folder=path.join(path.dirname(project),'.versemotion-recovery');
+ await fs.chmod(folder,0o500);
+ try{
+   const {status,data}=await rpc('save',edit);
+   assert.equal(status,200);
+   assert.equal(data.revision,edit.revision);
+   assert.match(data.warning,/recovery could not be cleared/i);
+   assert.deepEqual(JSON.parse(await fs.readFile(project)),edit.project);
+   assert.equal((await rpc('recoveryStatus',snap)).data.state,'conflict');
+ }finally{await fs.chmod(folder,0o700);}
+ assert.equal((await rpc('discardRecovery',snap)).status,200);
+ assert.deepEqual((await rpc('recoveryStatus',snap)).data,{state:'none'});
+ assert.deepEqual(JSON.parse(await fs.readFile(project)),edit.project);
+});

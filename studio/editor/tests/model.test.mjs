@@ -17,7 +17,7 @@ import {
   relativeAssetPath,
   editLayer,
 } from "../src/model.ts";
-import { frameMatches } from "../src/bridge.ts";
+import { frameMatches, saveNotice } from "../src/bridge.ts";
 const fixture = () =>
   JSON.parse(
     readFileSync(
@@ -134,4 +134,11 @@ test("undo restores missing audio and redo restores the relinked track", () => {
   assert.deepEqual(restored.project, p);
   assert.deepEqual(redo(restored).missingAssetIds, []);
   assert.deepEqual(redo(restored).project, linked.project);
+});
+
+test("Save preserves recovery warnings only for the acknowledged revision", () => {
+  const warning = "Saved project; its recovery could not be cleared.";
+  assert.equal(saveNotice({ revision: 7 }, 7), "Project saved.");
+  assert.equal(saveNotice({ revision: 7, warning }, 7), warning);
+  assert.throws(() => saveNotice({ revision: 6, warning }, 7), /did not acknowledge/);
 });
