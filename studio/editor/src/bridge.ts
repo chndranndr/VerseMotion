@@ -139,6 +139,7 @@ export interface StudioBridge {
   audio?(request: {
     documentId: string;
     assetId: string;
+    assetPath?: string;
   }): Promise<{ url: string; peaks?: number[]; peaksJobId?: string }>;
   audioPeaks?(request: { documentId: string; jobId: string }): Promise<{
     state: "running" | "done" | "failed";

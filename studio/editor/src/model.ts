@@ -38,24 +38,29 @@ export type Project = {
   scenes: Scene[];
 };
 export type Selection = { sceneId: string; layerId: string; cueId?: string };
-export type EditHistory = {
-  project: Project;
-  past: Project[];
-  future: Project[];
+type EditState = { project: Project; missingAssetIds: string[] };
+const state = ({ project, missingAssetIds }: EditState): EditState => ({
+  project, missingAssetIds,
+});
+export type EditHistory = EditState & {
+  past: EditState[];
+  future: EditState[];
   revision: number;
 };
-export const history = (project: Project): EditHistory => ({
+export const history = (project: Project, missingAssetIds: string[] = []): EditHistory => ({
+  missingAssetIds,
   project,
   past: [],
   future: [],
   revision: 0,
 });
-export function commit(h: EditHistory, p: Project): EditHistory {
+export function commit(h: EditHistory, p: Project, missingAssetIds = h.missingAssetIds): EditHistory {
   return JSON.stringify(p) === JSON.stringify(h.project)
-    ? h
+    ? (missingAssetIds === h.missingAssetIds ? h : { ...h, missingAssetIds })
     : {
         project: p,
-        past: [...h.past.slice(-59), h.project],
+        missingAssetIds,
+        past: [...h.past.slice(-59), state(h)],
         future: [],
         revision: h.revision + 1,
       };
@@ -63,9 +68,9 @@ export function commit(h: EditHistory, p: Project): EditHistory {
 export function undo(h: EditHistory): EditHistory {
   return h.past.length
     ? {
-        project: h.past.at(-1)!,
+        ...h.past.at(-1)!,
         past: h.past.slice(0, -1),
-        future: [h.project, ...h.future],
+        future: [state(h), ...h.future],
         revision: h.revision + 1,
       }
     : h;
@@ -73,8 +78,8 @@ export function undo(h: EditHistory): EditHistory {
 export function redo(h: EditHistory): EditHistory {
   return h.future.length
     ? {
-        project: h.future[0],
-        past: [...h.past, h.project],
+        ...h.future[0],
+        past: [...h.past, state(h)],
         future: h.future.slice(1),
         revision: h.revision + 1,
       }

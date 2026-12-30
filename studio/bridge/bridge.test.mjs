@@ -4,6 +4,7 @@ import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
+import {history,commit,undo,redo} from '../editor/src/model.ts';
 import {startBridge} from './server.mjs';
 
 const fakeWorker=`#!${process.execPath}
@@ -30,7 +31,7 @@ for(const a of p.assets){
 }
 const done=extra=>console.log(JSON.stringify(extra));
 if(verb==='inspect'){done({document:p,available,missing});}
-else if(verb==='analyze'){if(p.title==='Fail waveform')die('Analysis failed');done({stage:'complete',peaks:[0,0.25,0.8,1]});}
+else if(verb==='analyze'){if(p.title==='Fail waveform')die('Analysis failed');done({stage:'complete',peaks:p.assets.find(a=>a.id===p.audioAssetId).path==='second.wav'?[1,0]:[0,0.25,0.8,1]});}
 else if(verb==='frame'){fs.writeFileSync(get('output'),'real-frame-fixture',{flag:'wx'});done({stage:'complete'});}
 else if(verb==='relink'){const target=get('path'),a=p.assets.find(a=>a.id===get('asset'));if(!a||!fs.existsSync(path.join(root,target))||target.includes('..'))die('invalid relink');a.path=target;fs.writeFileSync(get('output'),JSON.stringify(p),{flag:'wx'});done({stage:'complete',document:p});}
 else if(verb==='import-lrc'){const t=fs.readFileSync(get('lrc'),'utf8');if(!t.startsWith('[00:00]'))die('lrc.line[1]: timestamp missing');p.imported=t;fs.writeFileSync(get('output'),JSON.stringify(p),{flag:'wx'});done({stage:'complete',document:p,diagnostics:t.includes('invalid row')?['lrc.line[2]: missing timestamp']:[]});}
@@ -346,4 +347,27 @@ test('preview resolves an aliased system temp directory',async t=>{
  const {status,data}=await rpc('frame',{...snap,frame:45,requestId:1});
  assert.equal(status,200,data.error);
  assert.equal((await fetch(bridge.origin+data.imageUrl)).status,200);
+});
+
+test('relink, undo and redo stream and analyze the same approved track',async t=>{
+ const {project,bridge,rpc,snap}=await fixture(t);
+ await fs.writeFile(path.join(path.dirname(project),'second.wav'),'replacement');
+ const request={documentId:snap.documentId,assetId:'track'};
+ const original=history(snap.project);
+ const linked=await rpc('relink',{...snap,assetId:'track',relativePath:'second.wav'});
+ assert.equal(linked.status,200);
+ const edit=commit(original,linked.data.project,linked.data.missingAssetIds);
+ const restored=undo(edit);
+ async function check(h,bytes,peaks){
+   const assetPath=h.project.assets.find(a=>a.id===h.project.audioAssetId).path;
+   const {status,data}=await rpc('audio',{...request,assetPath});
+   assert.equal(status,200,data.error);
+   assert.equal(await (await fetch(bridge.origin+data.url)).text(),bytes);
+   assert.deepEqual(data.peaks,peaks);
+ }
+ await check(edit,'replacement',[1,0]);
+ await check(restored,'0123456789',[0,0.25,0.8,1]);
+ await check(redo(restored),'replacement',[1,0]);
+ await fs.writeFile(path.join(path.dirname(project),'other.wav'),'not linked');
+ assert.equal((await rpc('audio',{...request,assetPath:'other.wav'})).status,404);
 });

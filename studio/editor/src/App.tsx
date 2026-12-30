@@ -160,7 +160,10 @@ export default function App() {
     urls = useRef<string[]>([]),
     current = useRef({ doc: doc.documentId, rev: h.revision });
   current.current = { doc: doc.documentId, rev: h.revision };
-  const missing = doc.missingAssetIds.filter((id) => !assetEdits[id]);
+  const missingIds = native ? h.missingAssetIds : doc.missingAssetIds;
+  const audioPath = p.assets.find((a) => a.id === p.audioAssetId)?.path;
+  const audioMissing = missingIds.includes(p.audioAssetId);
+  const missing = missingIds.filter((id) => !assetEdits[id]);
   const snap = useMemo(
     () => ({ documentId: doc.documentId, project: p, revision: h.revision }),
     [doc.documentId, p, h.revision],
@@ -230,7 +233,7 @@ export default function App() {
     releaseUrls();
     setAssetEdits({});
     setDoc(d);
-    setH(history(next));
+    setH(history(next, d.missingAssetIds));
     setSaved(isRecovery ? "" : JSON.stringify(next));
     setSel(firstSelection(next));
     setTab("Lyrics");
@@ -423,10 +426,9 @@ export default function App() {
         const r = await serial(() => bridge.recover!({ documentId: id }));
         const restored = readProject(r.project);
         if (current.current.doc !== id) return;
-        setDoc((d) => ({ ...d, missingAssetIds: r.missingAssetIds }));
         ownDraft.current = { id, revision: r.revision };
         setH({
-          ...history(restored),
+          ...history(restored, r.missingAssetIds),
           revision: Math.max(h.revision + 1, r.revision),
         });
         setSel(firstSelection(restored));
@@ -532,10 +534,10 @@ export default function App() {
     } else if (
       native &&
       bridge?.audio &&
-      !doc.missingAssetIds.includes(p.audioAssetId)
+      audioPath && !audioMissing
     )
       bridge
-        .audio({ documentId: doc.documentId, assetId: p.audioAssetId })
+        .audio({ documentId: doc.documentId, assetId: p.audioAssetId, assetPath: audioPath })
         .then((obj) => {
           if (!live) return;
           setAudioUrl(obj.url);
@@ -572,7 +574,7 @@ export default function App() {
       live = false;
       if (t !== undefined) clearTimeout(t);
     };
-  }, [assetEdits, doc, native, bridge, p.audioAssetId]);
+  }, [assetEdits, doc.documentId, native, bridge, p.audioAssetId, audioPath, audioMissing]);
   const toggle = useCallback(() => {
     if (playing) {
       setPlaying(false);
@@ -677,8 +679,8 @@ export default function App() {
         current.current.rev === snap.revision
       ) {
         readProject(d.project);
-        setDoc(d);
-        apply(d.project);
+        setH((prev) => commit(prev, d.project, d.missingAssetIds));
+        setFailure("");
         setNotice("Asset relinked. Save to keep the new reference.");
       }
     } catch (e) {

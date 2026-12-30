@@ -120,3 +120,18 @@ test("stale preview responses cannot paint after seek or edit", () => {
     );
   assert.equal(frameMatches(request, { ...request, imageUrl: "/proxy" }), true);
 });
+
+test("undo restores missing audio and redo restores the relinked track", () => {
+  const p = fixture();
+  const id = p.audioAssetId;
+  const initial = history(p, [id]);
+  const linked = commit(initial, {
+    ...p,
+    assets: p.assets.map(a => a.id === id ? {...a, path: "replacement.wav"} : a),
+  }, []);
+  const restored = undo(linked);
+  assert.deepEqual(restored.missingAssetIds, [id]);
+  assert.deepEqual(restored.project, p);
+  assert.deepEqual(redo(restored).missingAssetIds, []);
+  assert.deepEqual(redo(restored).project, linked.project);
+});

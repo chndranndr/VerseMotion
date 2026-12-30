@@ -148,7 +148,17 @@ export async function startBridge(options) {
     requireThat(r?.document?.schemaVersion===1&&r.available&&r.missing&&typeof r.available==='object'&&typeof r.missing==='object','Invalid worker inspect result',502);
     return r;
   }
-  function makeHandle(r){return {documentId,project:r.document,missingAssetIds:Object.keys(r.missing)};}
+  // Undo can select a previously inspected track without changing its asset ID.
+  // The request path is only a lookup key, never a path to open directly.
+  const audioSources=new Map();
+  let audioRequest=0;
+  function makeHandle(r){
+    const id=r.document.audioAssetId;
+    const asset=r.document.assets.find(a=>a.id===id);
+    if(asset && typeof r.available[id]==='string')
+      audioSources.set(asset.path,{asset,file:r.available[id]});
+    return {documentId,project:r.document,missingAssetIds:Object.keys(r.missing)};
+  }
   function docRequest(b){requireThat(b.documentId===documentId,'Unknown document',404);}
   async function snapshot(b){docRequest(b);requireThat(finiteIndex(b.revision)&&b.project&&typeof b.project==='object'&&!Array.isArray(b.project),'Invalid project snapshot');ai.observe(b);art.observe(b);return sibling(JSON.stringify(b.project));}
   function newMarker(){return path.join(scratch,'cancel-'+ID());}
@@ -209,6 +219,7 @@ export async function startBridge(options) {
     await discardPreview(latestPreview?.key);await discardPreview(latestPreview?.previous);latestPreview=null;
     for(const [key,item] of capabilities)if(!item.download)capabilities.delete(key);
     // Finished jobs and their export capabilities still refer to their original files.
+    audioSources.clear();
     projectPath=file;projectRoot=path.dirname(file);documentId=ID();current=next;storedHash=hash;analysisJob=undefined;
     drafts=journal(authorizedRoot,file);owned=null;lastDraftRevision=-1;lastSavedRevision=-1;
   }
@@ -486,8 +497,16 @@ export async function startBridge(options) {
     async cancelExport(b){const j=jobs.get(b.jobId);requireThat(j,'Unknown export',404);if(j.state==='running'){await fs.writeFile(j.marker,'cancel requested',{flag:'a',mode:0o600});j.detail='Cancellation requested';}return {};},
     async audio(b){
       docRequest(b);requireThat(typeof b.assetId==='string'&&b.assetId===current.document.audioAssetId,'Only selected project audio can stream',404);
-      const selected=current.available[b.assetId];requireThat(typeof selected==='string','Audio needs relink',404);
-      const real=await regularFile(selected);requireThat(within(projectRoot,real),'Audio escapes project root',403);
+      const source=b.assetPath===undefined ? null : audioSources.get(b.assetPath);
+      if(b.assetPath!==undefined)requireThat(source?.asset.id===b.assetId,'Unknown audio source',404);
+      const selected=source ? source.file : current.available[b.assetId];
+      requireThat(typeof selected==='string','Audio needs relink',404);
+      const project=source ? {...current.document,assets:current.document.assets.map(
+        a=>a.id===b.assetId ? source.asset : a)} : current.document;
+      const request=++audioRequest;
+      const real=await regularFile(selected);
+      requireThat(within(projectRoot,real),'Audio escapes project root',403);
+      requireThat(request===audioRequest,'Audio request superseded',409);
       // Browser can refresh one audio capability; never arbitrary URL/path.
       for(const [k,v] of capabilities)if(v.isAudio)capabilities.delete(k);
       const type=mime[path.extname(real).toLowerCase()];
@@ -495,9 +514,9 @@ export async function startBridge(options) {
       const url='/resource/'+cap(real,projectRoot,{isAudio:true,type});
       // Give playback its own capability; a slow/failed analysis must not make
       // the media unavailable. The worker validates and caches actual peaks.
-      const project=current.document;
       if(analysisJob?.state==='running'){
         await fs.writeFile(analysisJob.marker,'superseded',{flag:'a',mode:0o600});
+        requireThat(request===audioRequest,'Audio request superseded',409);
       }
       const j={id:ID(),marker:newMarker(),state:'running'};analysisJob=j;
       const task=(async()=>{let input;try{
