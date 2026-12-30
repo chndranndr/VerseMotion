@@ -1,4 +1,3 @@
-// Read-only smoke check for the two agent entry points and their receipt.
 // Never execute a command read from Markdown or the manifest.
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";

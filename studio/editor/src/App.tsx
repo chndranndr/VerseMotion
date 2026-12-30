@@ -337,8 +337,6 @@ export default function App() {
     setOpening(true);
     setPlaying(false);
     try {
-      // A just-started native thumbnail/waveform may still hold the prior
-      // document. Only retry this explicit non-mutating busy refusal.
       const d = await serial(async () => {
         const end = performance.now() + 7000;
         for (;;) {

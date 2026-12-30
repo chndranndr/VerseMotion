@@ -1,5 +1,4 @@
 // Server-side only. The editor never imports this module or holds provider keys.
-// This adapter is opt-in and not wired into a UI, bridge or default provider.
 import {Buffer} from "node:buffer";
 import {buildProposalContext, ProposalError} from "./index.mjs";
 

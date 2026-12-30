@@ -268,7 +268,6 @@ try{
     assert.equal((await upload('image',img,false)).status,401);
     const miss=await response('newCommit',{draftId:draft.draftId});assert.ok(miss.status>=400,'Should not commit missing uploads');
     const mismatch=await upload('image',img.subarray(0,img.length-1));assert.ok(mismatch.status>=400,'Must reject short upload');
-    // Cancel before starting the separate invalid-content draft.
     await rpc('newCancel',{draftId:draft.draftId});
     const fresh=await rpc('newBegin',req);
     async function complete(role,data){
@@ -378,7 +377,6 @@ async function browserSession({url,origin,tmp,opts,resource,doc,baseline,output,
    await fs.mkdir(path.dirname(opts.screenshot),{recursive:true});
    await fs.writeFile(opts.screenshot,Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
   }
-  // Change range with the same number controls a human would use.
   await value('Range start frame',30);await value('Range end frame, exclusive',60);
   await buttonText('Export');await buttonText('Export range');
   await wait('document.querySelector(".job b")?.textContent.startsWith("done")','real range export UI',60_000);
