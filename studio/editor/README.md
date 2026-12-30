@@ -73,3 +73,11 @@ Space: play/pause; Left/Right: step a frame; Ctrl/Cmd+Z: undo; Ctrl/Cmd+Shift+Z:
 - [Seek measurements](../worker/benchmarks/README.md) and the real browser acceptance show improved responsiveness on the tested short, synthetic fixture, not live native glyph dragging, proxy resolution control or realtime playback. The editor coalesces requests and keeps transport timing independent of raster completion.
 
 The local bridge and CLI are development integrations, **not** a packaged desktop OS application. The optional Linux [Tauri/Wry shell](../desktop/README.md) builds and has local transport evidence, but its graphical window and installer remain unverified. Native OS file dialogs beyond the browser picker and selectable proxy resolution are outside this bounded editor slice.
+
+### Optional background artwork
+
+**Media → Generate artwork** targets an existing image layer in the current scene. It is separate from Effects → Edit proposals. The default workspace cannot generate artwork. The local launcher must advertise an explicitly configured image provider; the browser never accepts or stores an API key.
+
+Describe a still, choose Landscape 3:2, Square 1:1, or Portrait 2:3, and review the exact recipient, model, prompt and fixed one-image, low-quality PNG settings. Nothing is sent to the provider until **Agree & generate once**. There is no automatic retry; cancelling after submission may still incur charges. Project files and lyrics are not attached; do not type private information into the prompt. Preview shows the local candidate, not a placeholder. **Apply to layer** records one history step; Undo restores the previous asset reference. **Discard image** leaves the project unchanged. Save separately to update the canonical project.
+
+After building the editor, run `python3 studio/editor/tests/artwork-browser.py --chromium /path/to/chromium` from the repository root for an isolated UI contract check (Python Playwright + Pillow; optionally add `--screenshots /tmp/verse-art`). It uses real Chromium, a synthetic PNG and an injected *mock* bridge; it does not test a real provider, payment, or native worker.

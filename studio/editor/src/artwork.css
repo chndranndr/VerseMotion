@@ -1,0 +1,37 @@
+.artLaunch { width: 100%; justify-content: flex-start; margin-bottom: 4px; }
+dialog:has(.artwork) { width: 490px; max-height: calc(100dvh - 24px); overflow: auto; }
+.artwork { overflow-wrap: anywhere; }
+.artwork p { line-height: 1.5; }
+.artwork h3 { font-size: 15px; margin: 15px 0 8px; }
+.artwork h3:focus:not(:focus-visible) { outline: none; }
+.artwork :is(select, textarea, summary, h3):focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.artSteps { display: flex; gap: 16px; list-style: none; padding: 0; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+.artSteps li { font-size: 12px; padding-bottom: 8px; color: var(--quiet); }
+.artSteps li[aria-current] { color: var(--violet); font-weight: 650; border-bottom: 2px solid currentColor; }
+.artField { display: grid; gap: 5px; font-size: 12px; font-weight: 600; margin: 12px 0; }
+.artField select, .artField textarea { color: inherit; font: inherit; font-weight: 400; width: 100%; min-width: 0; padding: 8px; background: #19191e; border: 1px solid #514d59; border-radius: 5px; }
+.artField textarea { resize: vertical; min-height: 70px; max-height: 30dvh; }
+.artField textarea::placeholder { color: var(--quiet); }
+.artFormats { display: flex; flex-wrap: wrap; gap: 5px; border: none; margin: 0; padding: 0; min-width: 0; }
+.artFormats legend { font-size: 12px; font-weight: 600; margin-bottom: 5px; padding: 0; }
+.artFormats label { position: relative; display: flex; flex: 1; align-items: center; gap: 7px; padding: 6px 8px; border: 1px solid #4b4852; border-radius: 5px; cursor: pointer; font-size: 12px; }
+.artFormats input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.artFormats label:has(:checked) { background: #352e46; border-color: var(--violet); }
+.artFormats label:has(:focus-visible) { outline: 2px solid var(--violet); outline-offset: 2px; }
+.artFormats small { display: block; color: var(--quiet); font-size: 11px; }
+.artShape { display: block; width: 15px; height: 10px; border: 1.5px solid currentColor; border-radius: 2px; }
+[data-art-shape="Square"] .artShape { width: 12px; height: 12px; }
+[data-art-shape="Portrait"] .artShape { width: 10px; height: 15px; }
+.artMeta { margin: 6px 0 0; }
+.artFacts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 12px; }
+.artFacts dt { color: var(--quiet); } .artFacts dd { margin: 0; }
+.artPrompt { padding: 10px 12px; background: #19191f; border: 1px solid var(--line); border-radius: 5px; }
+.artPrompt strong, .artPayload { font-size: 12px; } .artPrompt p { color: #ebe9ee; white-space: pre-wrap; margin: 5px 0 0; max-height: 20dvh; overflow: auto; }
+.artPayload { margin: 8px 0 12px; } .artPayload summary { cursor: pointer; display: list-item; }
+.artPayload pre { font-size: 11px; white-space: pre-wrap; max-height: 22dvh; overflow: auto; }
+.artWarning { display: flex; align-items: flex-start; gap: 8px; } .artWarning svg { color: #edce97; flex-shrink: 0; }
+.artPending { padding: 20px 0; } .artPending progress { width: min(180px, 100%); accent-color: var(--violet); }
+.artPreview { margin: 0 0 12px; } .artPreview img { width: 100%; max-height: min(40dvh, 300px); object-fit: contain; background: #111115; display: block; border-radius: 4px; }
+.artPreview figcaption { margin-top: 4px; font-size: 11px; color: var(--quiet); }
+.artwork .artError { color: #ffbdaf; } .artwork [role=alert], .artwork [role=status] { margin-top: 10px; }
+@media (max-width: 390px) { .artFormats label { gap: 4px; padding: 6px; } .artShape { display: none; } }

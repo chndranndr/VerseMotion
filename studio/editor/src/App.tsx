@@ -24,6 +24,7 @@ import "./canvas-edit.css";
 import ProposalPanel from "./ProposalPanel";
 import Inspector from "./Inspector";
 import NewProject from "./NewProject";
+import ArtworkDialog from "./ArtworkDialog";
 import Timeline from "./Timeline";
 import { usePreview } from "./usePreview";
 import { analyzePeaks } from "./media";
@@ -105,7 +106,7 @@ export default function App() {
     [notice, setNotice] = useState(""),
     [failure, setFailure] = useState(""),
     [dialog, setDialog] = useState<
-      "" | "export" | "replace" | "new" | "projects"
+      "" | "export" | "replace" | "new" | "projects" | "artwork"
     >(""),
     [job, setJob] = useState<ExportJob | null>(null),
     [busy, setBusy] = useState(false);
@@ -1070,6 +1071,10 @@ export default function App() {
             )}
             {tab === "Media" && (
               <div className="assetList">
+                <button className="artLaunch" disabled={busy || !scene}
+                  onClick={() => { setPlaying(false); setDialog("artwork"); }}>
+                  <Glyph name="media" /> Generate artwork
+                </button>
                 {p.assets.map((a) => (
                   <article key={a.id}>
                     <div>
@@ -1381,6 +1386,21 @@ export default function App() {
           }
         }}
       />
+      {dialog === "artwork" && scene && (
+        <ArtworkDialog key={[epoch, doc.documentId, h.revision, scene.id, sel.layerId].join(":")}
+          bridge={native ? bridge : undefined} snapshot={snap}
+          scene={scene} selectedLayerId={sel.layerId}
+          close={() => setDialog("")}
+          accept={(project, layerId) => {
+            if (current.current.doc !== snap.documentId || current.current.rev !== snap.revision)
+              throw Error("The project changed. Start a new artwork request.");
+            apply(readProject(project));
+            setSel({sceneId: scene.id, layerId});
+            setDialog("");
+            setNotice("Artwork applied. Undo restores the previous image.");
+          }}
+        />
+      )}
       {dialog === "projects" && bridge && (
         <ProjectChooser
           bridge={bridge}
