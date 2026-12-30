@@ -1,0 +1,12 @@
+[package]
+name = "versemotion-desktop"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "=2.7.6", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.7", default-features = false, features = ["wry", "x11"] }

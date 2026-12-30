@@ -17,7 +17,7 @@ A creator selects the opening scene in [First cut](examples/first-cut.versemotio
 ```
 
 1. Show the exact data categories leaving the device and whether a paid API request is involved. Default to the prompt, selected visual properties and timing. Exclude raw media, local paths and lyric text unless explicitly selected.
-2. Request structured output through an OpenAI SDK adapter. Keep provider credentials outside the WebView, project files and logs.
+2. Obtain a fresh confirmation for the exact reviewed payload and possible charge, then request structured output through an OpenAI server-side adapter. Keep provider credentials outside the WebView, project files and logs. The optional Node HTTP implementation is connected to the [source developer launcher](../studio/ai/README.md#source-developer-launcher), disabled by default and requires both `--enable-openai --model MODEL_ID` and a creator-supplied server credential. The editor reviews the exact context, provider/model and possible charge before each expiring, one-shot confirmation; separate Apply still controls edits. Portable/desktop launchers remain offline. Routine verification uses mock transport only: no real credential, live API call or billing action.
 3. Validate IDs, revision, scene ownership, allowed properties, value ranges and resource limits locally. Reject unknown operations, code, commands, external URLs and paths.
 4. Show a temporary preview and a readable diff such as “Pulse opacity 20% → 12%”. Reject stale proposals and offer a new request against the updated scene.
 5. Apply the whole accepted change as one undoable transaction. Discard leaves the project untouched. Save the resulting values so export never calls a model.

@@ -1,0 +1,127 @@
+.compactNav {
+  display: none;
+}
+.proposal {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.proposal summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.proposal p {
+  font-size: 11px;
+  color: var(--quiet);
+  margin: 7px 0;
+}
+.proposal .diff {
+  border-left: 2px solid var(--violet);
+  padding-left: 7px;
+}
+.proposal .diff > p {
+  color: #ddd3f1;
+}
+.proposal button {
+  margin: 3px 3px 0 0;
+  font-size: 11px;
+}
+@media (max-width: 650px) {
+  .compactNav {
+    display: flex;
+    background: #1d1d22;
+    padding: 4px 7px;
+    border-bottom: 1px solid var(--line);
+    gap: 5px;
+  }
+  .compactNav button {
+    background: none;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+  .compactNav button[aria-pressed="true"] {
+    border-color: #746389;
+    background: #322b3e;
+    color: #dbd0f3;
+  }
+  .desk .drawer,
+  .desk .inspector {
+    display: none;
+  }
+  .desk[data-drawer="project"] .drawer,
+  .desk[data-drawer="inspector"] .inspector {
+    display: flex;
+    width: 100%;
+    max-height: 37dvh;
+    min-height: 155px;
+    border-top: 1px solid var(--line);
+  }
+  .desk .drawerFoot {
+    display: none;
+  }
+  .desk .inspectBody {
+    padding: 0 13px;
+  }
+  .desk .inspector section,
+  .desk .objectName {
+    padding: 6px 0;
+  }
+  .desk .drawer .panelHead,
+  .desk .inspector .panelHead {
+    display: none;
+  }
+  .desk .drawerBody {
+    padding: 6px 12px;
+  }
+  .desk .tabs {
+    align-self: flex-start;
+    min-width: 225px;
+  }
+  .desk .tabs button {
+    flex-direction: row;
+    font-size: 11px;
+  }
+  .desk .cues {
+    display: flex;
+    gap: 3px;
+    overflow: auto;
+  }
+  .desk .cues li {
+    min-width: 110px;
+  }
+  .desk .cues li + li {
+    margin-top: 0;
+  }
+  .desk .transport small {
+    font-size: 9px;
+  }
+  .ruler .tick {
+    font-size: 9px;
+  }
+  .timeline .mark {
+    display: none;
+  }
+  .desk .stage {
+    height: clamp(185px, 44vw, 280px);
+  }
+}
+
+@media (max-width: 650px) {
+  .desk {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+  .desk .monitor {
+    flex: 0 0 100%;
+  }
+  .timeline {
+    flex: none;
+  }
+  footer {
+    margin-top: auto;
+  }
+}
+.job a {
+  color: var(--violet);
+  text-underline-offset: 2px;
+}

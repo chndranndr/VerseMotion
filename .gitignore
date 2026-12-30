@@ -44,3 +44,6 @@ presets/local-*.json
 
 # Local benchmark Python bytecode
 __pycache__/
+
+# Local editor crash recovery contains private project snapshots
+.versemotion-recovery/

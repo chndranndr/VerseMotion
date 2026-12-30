@@ -1,0 +1,291 @@
+{
+  "schema_version": 2,
+  "profile": "standard",
+  "project": {
+    "kind": "web-app",
+    "stacks": [
+      "ffmpeg",
+      "node",
+      "python",
+      "react",
+      "remotion",
+      "rust",
+      "skia",
+      "tauri",
+      "typescript"
+    ]
+  },
+  "capabilities": {
+    "agent_workflow": {
+      "status": "implemented",
+      "artifacts": [
+        ".harness/manifest.json",
+        "AGENTS.md",
+        "docs/index.md"
+      ],
+      "verify": [
+        "inspect: agent workflow is discoverable",
+        "npm run check"
+      ]
+    },
+    "architecture_boundaries": {
+      "status": "partial",
+      "artifacts": [
+        "docs/ARCHITECTURE.md",
+        "experiments/native-render/README.md",
+        "studio/ai/openai.mjs",
+        "studio/audio/Cargo.toml",
+        "studio/bridge/ai-provider.mjs",
+        "studio/bridge/preview-session.mjs",
+        "studio/bridge/recovery.mjs",
+        "studio/bridge/server.mjs",
+        "studio/core/Cargo.toml",
+        "studio/desktop/Cargo.toml",
+        "studio/desktop/launch.mjs",
+        "studio/draw/Cargo.toml",
+        "studio/editor/package.json",
+        "studio/worker/Cargo.toml"
+      ],
+      "verify": [
+        "inspect: links resolve"
+      ]
+    },
+    "ci": {
+      "status": "partial",
+      "artifacts": [
+        ".github/workflows/versemotion-m0-benchmark.yml"
+      ]
+    },
+    "domain_invariants": {
+      "status": "implemented",
+      "artifacts": [
+        "scripts/check-lrc-parser.mjs",
+        "studio/ai/openai.test.mjs",
+        "studio/ai/proposal.test.mjs",
+        "studio/audio/tests/analysis.rs",
+        "studio/bridge/ai-provider.test.mjs",
+        "studio/bridge/preview-session.test.mjs",
+        "studio/core/tests/project.rs",
+        "studio/draw/tests/surface.rs",
+        "tools/benchmark/ass.test.mjs",
+        "tools/benchmark/runner.test.mjs"
+      ],
+      "verify": [
+        "npm run check",
+        "npm test"
+      ]
+    },
+    "evaluation": {
+      "status": "implemented",
+      "artifacts": [
+        "studio/desktop/smoke-transport.mjs",
+        "studio/editor/tests/canvas-native.py",
+        "studio/tests/M2_ACCEPTANCE.md",
+        "studio/tests/README.md",
+        "studio/tests/m1_blackbox.py",
+        "studio/tests/m2_bridge_blackbox.mjs",
+        "studio/tests/preview_http_bench.mjs",
+        "studio/tests/recovery_smoke.mjs",
+        "studio/worker/benchmarks/README.md",
+        "studio/worker/benchmarks/seek-720p-100.json",
+        "studio/worker/tests/make_preview_fixture.py",
+        "studio/worker/tests/preview_bench.py",
+        "studio/worker/tests/preview_session.py",
+        "tools/benchmark/compare_test.py",
+        "tools/benchmark/runner.test.mjs"
+      ],
+      "verify": [
+        "npm run eval",
+        "npm test"
+      ]
+    },
+    "execution_planning": {
+      "status": "implemented",
+      "artifacts": [
+        "docs/IMPLEMENTATION.md",
+        "docs/decisions/001-render-engine.md",
+        "ROADMAP.md"
+      ],
+      "verify": [
+        "inspect: links resolve"
+      ]
+    },
+    "interactive_legibility": {
+      "status": "partial",
+      "artifacts": [
+        "docs/TESTING.md",
+        "server.mjs",
+        "studio/bridge/README.md",
+        "studio/desktop/README.md",
+        "studio/editor/package.json",
+        "studio/editor/tests/canvas-native.py",
+        "studio/worker/benchmarks/README.md",
+        "tools/benchmark/PREFLIGHT.md"
+      ],
+      "verify": [
+        "inspect: adapter exposes the critical surface"
+      ]
+    },
+    "knowledge_base": {
+      "status": "implemented",
+      "artifacts": [
+        "README.md",
+        "docs/IMPLEMENTATION.md",
+        "docs/TESTING.md",
+        "docs/index.md",
+        "studio/ai/README.md",
+        "studio/bridge/README.md",
+        "studio/desktop/README.md",
+        "studio/draw/README.md",
+        "studio/editor/README.md",
+        "studio/packaging/README.md",
+        "studio/worker/README.md",
+        "studio/worker/benchmarks/README.md"
+      ],
+      "verify": [
+        "inspect: links resolve"
+      ]
+    },
+    "observability": {
+      "status": "partial",
+      "artifacts": [
+        "studio/bridge/README.md",
+        "studio/tests/preview_http_bench.mjs",
+        "studio/worker/README.md",
+        "studio/worker/benchmarks/README.md",
+        "tools/benchmark/preflight.mjs",
+        "tools/benchmark/run.mjs"
+      ],
+      "verify": [
+        "npm run doctor"
+      ]
+    },
+    "quality_checks": {
+      "status": "partial",
+      "artifacts": [
+        ".prettierrc",
+        "eslint.config.mjs",
+        "package.json",
+        "studio/ai/openai.test.mjs",
+        "studio/ai/proposal.test.mjs",
+        "studio/bridge/ai-provider.test.mjs",
+        "studio/bridge/bridge.test.mjs",
+        "studio/bridge/preview-session.test.mjs",
+        "studio/desktop/launch.test.mjs",
+        "studio/editor/package.json",
+        "studio/packaging/packaging.test.mjs",
+        "tsconfig.json"
+      ],
+      "verify": [
+        "npm run check",
+        "npm run format:check"
+      ]
+    },
+    "repository_commands": {
+      "status": "implemented",
+      "artifacts": [
+        "docs/index.md",
+        "package.json",
+        "scripts/check-workflow.mjs"
+      ],
+      "verify": [
+        "npm run check",
+        "inspect: manifest matches observed artifacts"
+      ]
+    },
+    "review_loop": {
+      "status": "partial",
+      "artifacts": [
+        "docs/index.md",
+        "studio/editor/tests/canvas-native.py",
+        "studio/tests/README.md",
+        "tools/benchmark/VISUAL_REVIEW.md"
+      ],
+      "verify": [
+        "inspect: links resolve"
+      ]
+    },
+    "workspace_cleanup": {
+      "status": "partial",
+      "artifacts": [
+        "scripts/clean-generated.mjs",
+        "studio/bridge/README.md"
+      ]
+    },
+    "workspace_isolation": {
+      "status": "partial",
+      "artifacts": [
+        "docs/index.md",
+        "studio/bridge/preview-session.mjs",
+        "studio/bridge/recovery.mjs",
+        "studio/bridge/server.mjs",
+        "studio/desktop/launch.test.mjs",
+        "studio/tests/recovery_smoke.mjs",
+        "tools/benchmark/runner.test.mjs"
+      ],
+      "verify": [
+        "npm test"
+      ]
+    }
+  },
+  "managed_artifacts": [
+    ".harness/manifest.json",
+    "AGENTS.md",
+    "docs/index.md",
+    "package.json",
+    "scripts/check-workflow.mjs"
+  ],
+  "commands": {
+    "setup": "npm ci",
+    "dev": "npm run dev",
+    "format": "npm run format:check",
+    "check": "npm run check",
+    "test": "npm test",
+    "eval": "npm run eval",
+    "doctor": "npm run doctor",
+    "gc": null
+  },
+  "deferred": [
+    {
+      "capability": "architecture_boundaries",
+      "reason": "Studio has module boundaries and independently tested worker/bridge contracts; the optional Tauri shell has an owned loopback lifecycle. The reference app remains separate. No repository-wide architecture rule.",
+      "next_step": "Verify critical behavior at changed boundaries; add an enforceable rule only for a recurring regression."
+    },
+    {
+      "capability": "ci",
+      "reason": "The dedicated benchmark workflow is opt-in, not ordinary branch coverage. The measured renderer matrix and independent sync-proof workflow are distinct; neither establishes completed visual parity.",
+      "next_step": "Review equivalent-effects samples and sync evidence before recording a renderer decision; agree on ordinary branch coverage separately."
+    },
+    {
+      "capability": "interactive_legibility",
+      "reason": "The browser workspace exposes native caption editing, a bounded project catalog and crash recovery. Persistent still preview and headless browser input-to-decoded-image are measured; full-song playback, native graphical window use and native desktop dialogs remain unverified.",
+      "next_step": "Run representative full-song P1–P7 acceptance, including sustained playback, latency and native-window use, on supported graphical hosts."
+    },
+    {
+      "capability": "observability",
+      "reason": "Worker and bridge expose stage/progress, completion, cancellation and correlated preview receipts; reproducible benchmarks measure worker/HTTP seek boundaries and a browser probe measures input-to-decoded-image. No production telemetry or sustained playback evidence.",
+      "next_step": "Measure browser decode/paint and long-track behavior for the tested host; add instrumentation only for unanswered operational questions."
+    },
+    {
+      "capability": "quality_checks",
+      "reason": "The existing source is not uniformly formatted; the read-only formatter is separate from the passing app check.",
+      "next_step": "Review and format existing drift separately from functional changes."
+    },
+    {
+      "capability": "review_loop",
+      "reason": "Review instructions and visual evidence procedures exist; actual human parity review is a separate decision.",
+      "next_step": "Review sampled output before recording a backend choice."
+    },
+    {
+      "capability": "workspace_cleanup",
+      "reason": "The existing cleanup command has broad deletion patterns and no dry run. It is not mapped to automatic cleanup.",
+      "next_step": "Preview and protect user-created fixture and output data before permitting automated cleanup."
+    },
+    {
+      "capability": "workspace_isolation",
+      "reason": "Studio uses a loopback ephemeral port and owned snapshots/job files; legacy server has a fixed default port. Multiuser and parallel production runs are not certified.",
+      "next_step": "Use separate checkouts, output dirs, and ports; verify isolation when testing in parallel."
+    }
+  ],
+  "evidence_gaps": []
+}

@@ -1,0 +1,16 @@
+[package]
+name = "versemotion-worker"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+description = "Headless local Studio project inspector, still renderer and proof/final exporter"
+
+[dependencies]
+versemotion-core = { path = "../core" }
+versemotion-audio = { path = "../audio" }
+versemotion-draw = { path = "../draw" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

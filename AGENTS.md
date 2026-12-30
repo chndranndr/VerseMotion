@@ -7,3 +7,5 @@ Read [README.md](README.md) for the state of the checkout and [ROADMAP.md](ROADM
 - For rendering changes, report output dimensions, frame count, audio sync and any omitted effects alongside speed measurements.
 - Keep the [project example](docs/examples/first-cut.versemotion.json) and [format](docs/PROJECT_SCHEMA.md) aligned when changing the proposed contract.
 - Record the evidence for renderer choices in [decision 001](docs/decisions/001-render-engine.md). Describe new setup commands when they become runnable.
+
+Start with the [task workflow](docs/index.md#task-workflow); `npm run check` checks the reference app. Use the [setup receipt](.harness/manifest.json) for command mappings and known gaps.

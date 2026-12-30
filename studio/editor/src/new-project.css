@@ -1,0 +1,144 @@
+.newProjectForm fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.newProjectForm p {
+  overflow-wrap: anywhere;
+}
+.newOptionGroup {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 9px 0 12px;
+}
+.newOption {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #29282f;
+  border: 1px solid #47434e;
+  border-radius: 5px;
+  padding: 8px 6px;
+  font-size: 12px;
+}
+.newOption:has(input:checked) {
+  background: #352d44;
+  border-color: #9985bf;
+  color: #e3d9fa;
+}
+.newOption input {
+  accent-color: var(--violet);
+}
+.projectFile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0;
+}
+.projectFile > span {
+  color: #ddd8e3;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+}
+.projectFile small,
+.fileHelp {
+  color: #b6b1bf;
+  font-size: 11px;
+  font-weight: 400;
+}
+.projectFile input {
+  min-width: 0;
+  width: 100%;
+  background: #1b1b21;
+  border: 1px solid #47434e;
+  padding: 5px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.projectFile input::file-selector-button {
+  font: inherit;
+  background: #36313f;
+  color: #eee9fa;
+  border: 1px solid #51495c;
+  padding: 4px 8px;
+  border-radius: 3px;
+  margin-right: 7px;
+}
+.fileHelp {
+  display: block;
+  margin: 2px 0 7px;
+}
+.createProgress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--quiet);
+  font-size: 12px;
+  margin: 9px 0;
+}
+.createProgress progress {
+  width: 70px;
+}
+.newProjectForm .createError {
+  color: #ffbcaa;
+  background: #382825;
+  padding: 8px;
+  border-radius: 4px;
+  margin-top: 8px;
+}
+.newBtn {
+  font-size: 12px;
+  font-weight: 600;
+  gap: 4px;
+}
+.dialogHead:not(:has(+ .newProjectForm)) h2 {
+  max-width: 85%;
+}
+dialog:has(.newProjectForm) {
+  width: 458px;
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+}
+@media (max-width: 650px) {
+  .topbar .newBtn {
+    min-width: 29px;
+    padding: 5px;
+  }
+  .topbar .newBtn span {
+    display: none;
+  }
+  .newProjectForm .newOption {
+    font-size: 11px;
+    padding: 6px 4px;
+  }
+  .newProjectForm .dialogActions {
+    margin-top: 9px;
+  }
+}
+/* Functional type floor; decorative marks may be smaller. */
+.ruler .tick,
+.cues time,
+.tabs button,
+.monitorInfo,
+.rangeLabel,
+footer,
+.transport small,
+.field > span:first-child,
+.fieldShell small,
+.drawerFoot,
+.cueBlock,
+.continuous,
+.trackLabel,
+.waveTrack span {
+  font-size: 11px;
+}
+@media (max-width: 650px) {
+  .ruler .tick,
+  .desk .transport small {
+    font-size: 11px;
+  }
+}
