@@ -42,6 +42,8 @@
     version:1,
     open,
     newProject,
+    artCapabilities:()=>rpc('artCapabilities'),artPrepare:b=>rpc('artPrepare',b),artConfirm:b=>rpc('artConfirm',b),
+    artAccept:b=>rpc('artAccept',b),artCancel:b=>rpc('artCancel',b),artDiscard:b=>rpc('artDiscard',b),
     aiCapabilities:()=>rpc('aiCapabilities'),
     aiPrepare:b=>rpc('aiPrepare',b),
     aiConfirm:b=>rpc('aiConfirm',b),
